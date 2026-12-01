@@ -173,7 +173,7 @@ def test_application_uses_selected_existing_file_on_startup():
         FilePreferences(data_directory()).save(Preferences(str(target), excel_policy="replace"))
         original_show = MainWindow.show
         def show_and_close(window):
-            assert window.stackedWidget.count() == 5  # 4 sidebar pages + Cấu hình mẫu
+            assert window.stackedWidget.count() == 6  # 5 sidebar pages + Cấu hình mẫu
             assert window.records_page.output_path == target
             assert window.records_page.service.exporter.destination == target
             window.switchTo(window.settings_page)

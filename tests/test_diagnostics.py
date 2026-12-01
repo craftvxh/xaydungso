@@ -14,7 +14,7 @@ def test_database_status_reports_facts_without_changing_anything(database):
     before = database.path.read_bytes()
     status = SqliteDiagnostics(database).database_status()
     assert status.records == 1 and status.integrity == "ok"
-    assert status.schema_version == 7 and status.size_bytes > 0
+    assert status.schema_version == 8 and status.size_bytes > 0
     assert status.sqlite_version.count(".") == 2
     assert database.path.read_bytes() == before
 
@@ -84,7 +84,7 @@ def test_settings_page_sections_status_tiles_and_telegram_chip():
         assert page.stack.currentIndex() == 0 and 'Dữ liệu' in page.crumb.text()
         assert 'bình thường' in page.data_chip.text()
         assert page.data_tiles['integrity'].value.text() == 'OK'
-        assert page.data_tiles['schema'].value.text() == 'v7'
+        assert page.data_tiles['schema'].value.text() == 'v8'
         assert page.excel_tiles['auto'].value.text() == 'Bật'
         page.nav_buttons[1].click()
         assert page.stack.currentIndex() == 1 and 'Telegram' in page.crumb.text()
