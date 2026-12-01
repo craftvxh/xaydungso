@@ -6,7 +6,7 @@ facts from ``SqliteDiagnostics``. No backup, repair or Excel import here.
 
 import time
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import QSize, Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QButtonGroup,
@@ -31,56 +31,60 @@ from qfluentwidgets import (
 from xaydungso.application.ports import NotificationError
 from xaydungso.application.settings import Preferences
 from xaydungso.domain.records import ValidationError
-from xaydungso.presentation.icons import Icon
-from xaydungso.presentation.record_widgets import icon_label
-from xaydungso.presentation.theme import COLORS, accent_button, styled
+from xaydungso.presentation.components import DotStatus, PageHeader, icon_label
+from xaydungso.presentation.icons import Icon, colored_icon
+from xaydungso.presentation.theme import (
+    COLORS,
+    PANEL_GAP,
+    refresh_style,
+    style_controls,
+    styled,
+)
 
 SHEET = """
-QWidget#settings { background: @page; }
-QLabel { background: transparent; color: @text; font-size: @fs_body; }
-QLabel#setTitle { font-size: @fs_page; font-weight: 700; }
-QLabel#crumb { color: @muted; font-size: @fs_body; }
+QWidget#settings { background: @bg; }
+QLabel { background: transparent; color: @ink; font-size: @fs_body; }
+QLabel#crumb { color: @text_secondary; font-size: @fs_body; }
 QFrame#subNav, QFrame[role="panel"] { background: @surface;
-    border: 1px solid @outline_soft; border-radius: 10px; }
-QLabel[role="overline"] { color: @muted; font-size: @fs_tiny; font-weight: 700; }
+    border: 1px solid @border; border-radius: 10px; }
 QPushButton[role="navItem"] { background: transparent; border: none;
     border-radius: 6px; text-align: left; }
-QPushButton[role="navItem"]:hover { background: @surface_low; }
-QPushButton[role="navItem"]:checked { background: @surface_container; }
+QPushButton[role="navItem"]:hover { background: @hover; }
+QPushButton[role="navItem"]:focus { border: 1px solid @accent; }
+QPushButton[role="navItem"]:checked { background: @primary; }
 QLabel[role="navTitle"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="navHint"] { color: @muted; font-size: @fs_small; }
+QLabel[role="navHint"] { color: @text_secondary; font-size: @fs_small; }
+QLabel[role="navTitle"][on="true"], QLabel[role="navHint"][on="true"] {
+    color: @on_primary; }
 QLabel[role="sectionTitle"] { font-size: @fs_heading; font-weight: 600; }
-QLabel[role="muted"] { color: @muted; font-size: @fs_small; }
-QLabel[role="small"] { color: @muted; font-size: @fs_small; }
+QLabel[role="small"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="chip"] { border-radius: 8px; padding: 2px 10px; font-size: @fs_tiny;
-    font-weight: 600; background: @surface_container; color: @muted; }
-QLabel[role="chip"][tone="ok"] { background: #dcfce7; color: #15803d; }
-QLabel[role="chip"][tone="bad"] { background: #fee2e2; color: #b91c1c; }
-QLabel[role="chip"][tone="busy"] { background: #dbeafe; color: #1d4ed8; }
-QFrame[role="tile"] { background: @surface_low; border: 1px solid @outline_soft;
+QFrame[role="tile"] { background: @table_header; border: 1px solid @border_subtle;
     border-radius: 8px; }
-QLabel[role="tileLabel"] { color: @muted; font-size: @fs_small; }
-QLabel[role="tileValue"] { font-size: @fs_heading; font-weight: 700; }
-QLabel[role="tileUnit"] { color: @muted; font-size: @fs_small; }
-QFrame[role="info"] { background: @surface_low; border: 1px solid @outline_soft;
+QLabel[role="tileLabel"] { color: @text_secondary; font-size: @fs_small; }
+QLabel[role="tileValue"] { font-size: @fs_heading; font-weight: 600; }
+QLabel[role="tileUnit"] { color: @text_secondary; font-size: @fs_small; }
+QFrame[role="info"] { background: @table_header; border: 1px solid @border_subtle;
     border-radius: 8px; }
-QLabel#settingsFeedback { color: @text; font-size: @fs_body; }
+QLabel#settingsFeedback { color: @ink; font-size: @fs_body; }
 """
 
 
-def _chip(label, text, tone=""):
-    label.setText(text)
-    label.setProperty("tone", tone)
-    label.style().unpolish(label)
-    label.style().polish(label)
+def _chip(status, text, tone=""):
+    tones = {"ok": "success", "bad": "danger", "busy": "warning"}
+    status.set(text.removeprefix("●").strip(), tones.get(tone, "neutral"))
+
+
+def _note(tile, text):
+    tile.note.setText(text)
+    tile.note.setVisible(bool(text))
 
 
 class SettingsPage(QWidget):
     SECTIONS = (
-        ("data", Icon.LIBRARY, "Dữ liệu (SQLite)", "Tệp cục bộ trên máy"),
-        ("telegram", Icon.SEND, "Telegram Bot", "Gửi lịch nhắc tự động"),
-        ("excel", Icon.DOCUMENT, "Sổ theo dõi Excel", "Ghi một chiều vào .xlsx"),
+        ("data", Icon.LIBRARY, "Dữ liệu", "Lưu trên máy"),
+        ("telegram", Icon.SEND, "Telegram", "Gửi lịch nhắc"),
+        ("excel", Icon.DOCUMENT, "Sổ Excel", "Ghi hồ sơ ra .xlsx"),
     )
 
     def __init__(
@@ -102,23 +106,17 @@ class SettingsPage(QWidget):
         self.diagnostics, self.export = diagnostics, export
         self.startup = startup
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(12)
+        layout.setContentsMargins(16, 4, 16, 12)
+        layout.setSpacing(10)
 
-        header = QHBoxLayout()
-        header.setSpacing(10)
-        header.addWidget(icon_label(Icon.SETTING, 20, self, COLORS["text"]))
-        title = QLabel("Cài đặt hệ thống", self)
-        title.setObjectName("setTitle")
+        header = PageHeader("Cài đặt", Icon.SETTING, "", self)
         self.crumb = QLabel(self)
         self.crumb.setObjectName("crumb")
-        header.addWidget(title)
-        header.addWidget(self.crumb)
-        header.addStretch()
-        layout.addLayout(header)
+        header.extras.addWidget(self.crumb)
+        layout.addWidget(header)
 
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(PANEL_GAP)
         body.addWidget(self._sub_nav(), 0, Qt.AlignmentFlag.AlignTop)
         self.stack = QStackedWidget(self)
         self.stack.addWidget(self._data_section())
@@ -130,6 +128,7 @@ class SettingsPage(QWidget):
         self.feedback.setObjectName("settingsFeedback")
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
+        style_controls(self)
         self.show_section(0)
         self.load()
 
@@ -142,12 +141,8 @@ class SettingsPage(QWidget):
         box = QVBoxLayout(panel)
         box.setContentsMargins(8, 12, 8, 12)
         box.setSpacing(4)
-        overline = QLabel("NHÓM CẤU HÌNH", panel)
-        overline.setProperty("role", "overline")
-        box.addWidget(overline)
-        box.addSpacing(4)
         self.nav_group = QButtonGroup(self)
-        self.nav_buttons = []
+        self.nav_buttons, self.nav_parts = [], []
         for index, (_, icon, title, hint) in enumerate(self.SECTIONS):
             button = QPushButton(panel)
             button.setProperty("role", "navItem")
@@ -173,10 +168,11 @@ class SettingsPage(QWidget):
             self.nav_group.addButton(button, index)
             box.addWidget(button)
             self.nav_buttons.append(button)
+            self.nav_parts.append((mark, icon, name, note))
         self.nav_group.idClicked.connect(self.show_section)
         return panel
 
-    def _panel(self, title, subtitle):
+    def _panel(self, title):
         panel = QFrame()
         panel.setProperty("role", "panel")
         box = QVBoxLayout(panel)
@@ -185,16 +181,11 @@ class SettingsPage(QWidget):
         head = QHBoxLayout()
         name = QLabel(title, panel)
         name.setProperty("role", "sectionTitle")
-        chip = QLabel(panel)
-        chip.setProperty("role", "chip")
+        chip = DotStatus("", "neutral", panel)
         head.addWidget(name)
         head.addWidget(chip)
         head.addStretch()
         box.addLayout(head)
-        note = QLabel(subtitle, panel)
-        note.setProperty("role", "muted")
-        note.setWordWrap(True)
-        box.addWidget(note)
         return panel, box, chip
 
     @staticmethod
@@ -218,6 +209,7 @@ class SettingsPage(QWidget):
         note = QLabel(tile)
         note.setProperty("role", "small")
         note.setWordWrap(True)
+        note.hide()  # See _note.
         box.addWidget(caption)
         box.addLayout(line)
         box.addWidget(note)
@@ -227,7 +219,7 @@ class SettingsPage(QWidget):
     @staticmethod
     def _field(text, parent):
         label = QLabel(
-            text.replace(" *", f" <span style='color:{COLORS['error']}'>*</span>"),
+            text.replace(" *", f" <span style='color:{COLORS['danger']}'>*</span>"),
             parent,
         )
         label.setProperty("role", "field")
@@ -241,7 +233,7 @@ class SettingsPage(QWidget):
         row.setContentsMargins(12, 8, 12, 8)
         row.setSpacing(8)
         row.addWidget(
-            icon_label(Icon.INFO, 14, frame, COLORS["muted"]),
+            icon_label(Icon.INFO, 14, frame, COLORS["text_secondary"]),
             0,
             Qt.AlignmentFlag.AlignTop,
         )
@@ -252,11 +244,8 @@ class SettingsPage(QWidget):
         return frame
 
     def _data_section(self):
-        panel, box, self.data_chip = self._panel(
-            "Cơ sở dữ liệu SQLite",
-            "Nơi lưu chính thức hồ sơ, lịch nhắc và mẫu thông báo trên máy này.",
-        )
-        box.addWidget(self._field("Đường dẫn tệp cơ sở dữ liệu (chỉ đọc)", panel))
+        panel, box, self.data_chip = self._panel("Dữ liệu")
+        box.addWidget(self._field("Tệp dữ liệu", panel))
         row = QHBoxLayout()
         self.database_path = LineEdit(panel)
         self.database_path.setReadOnly(True)
@@ -268,33 +257,23 @@ class SettingsPage(QWidget):
         row.addWidget(self.database_path, 1)
         row.addWidget(self.open_folder_button)
         box.addLayout(row)
-        overline = QLabel("THÔNG SỐ KỸ THUẬT", panel)
-        overline.setProperty("role", "overline")
-        box.addWidget(overline)
         grid = QGridLayout()
         grid.setSpacing(10)
         self.data_tiles = {}
         for index, (key, label) in enumerate(
             (
-                ("connection", "Trạng thái kết nối"),
-                ("version", "Phiên bản SQLite"),
-                ("size", "Dung lượng tệp"),
-                ("records", "Tổng số hồ sơ"),
+                ("connection", "Kết nối"),
+                ("version", "SQLite"),
+                ("size", "Dung lượng"),
+                ("records", "Đã lưu"),
                 ("schema", "Phiên bản dữ liệu"),
-                ("integrity", "Kiểm tra toàn vẹn"),
+                ("integrity", "Toàn vẹn"),
             )
         ):
             tile = self._tile(label, panel)
             grid.addWidget(tile, index // 2, index % 2)
             self.data_tiles[key] = tile
         box.addLayout(grid)
-        box.addWidget(
-            self._info(
-                "Chỉ đọc thông tin, không sửa hoặc sao lưu dữ liệu. Kiểm tra toàn vẹn dùng "
-                "PRAGMA quick_check của SQLite.",
-                panel,
-            )
-        )
         box.addStretch()
         foot = QHBoxLayout()
         self.data_checked = QLabel(panel)
@@ -308,17 +287,14 @@ class SettingsPage(QWidget):
         return panel
 
     def _telegram_section(self):
-        panel, box, self.telegram_chip = self._panel(
-            "Kết nối Telegram",
-            "Bot gửi lịch nhắc tới cuộc trò chuyện đã chọn khi nhắc nền đang bật.",
-        )
+        panel, box, self.telegram_chip = self._panel("Telegram")
         tiles = QHBoxLayout()
         tiles.setSpacing(10)
         self.telegram_tiles = {}
         for key, label in (
-            ("latency", "Thời gian phản hồi"),
-            ("sent", "Tin nhắn gửi hôm nay"),
-            ("chat", "Kênh nhận thông báo"),
+            ("latency", "Phản hồi"),
+            ("sent", "Đã gửi hôm nay"),
+            ("chat", "Kênh nhận"),
         ):
             tile = self._tile(label, panel)
             tiles.addWidget(tile, 1)
@@ -326,20 +302,15 @@ class SettingsPage(QWidget):
         box.addLayout(tiles)
         box.addWidget(self._field("Bot Token *", panel))
         self.token = PasswordLineEdit(panel)
-        self.token.setPlaceholderText("Bot Token do @BotFather cấp")
-        self.token.setMinimumHeight(34)
+        self.token.setPlaceholderText("Lấy từ @BotFather")
         box.addWidget(self.token)
-        hint = QLabel("Được che khi nhập và lưu mã hóa theo tài khoản Windows.", panel)
-        hint.setProperty("role", "small")
-        box.addWidget(hint)
+        self.token.setToolTip("Lưu mã hóa theo tài khoản Windows")
         box.addWidget(self._field("Chat ID *", panel))
         self.chat_id = LineEdit(panel)
-        self.chat_id.setPlaceholderText("VD: 123456789 hoặc -1001234567890 (nhóm)")
-        self.chat_id.setMinimumHeight(34)
+        self.chat_id.setPlaceholderText("VD: 123456789 hoặc -1001234567890")
         box.addWidget(self.chat_id)
         hint = QLabel(
-            "ID cuộc trò chuyện nhận tin, không phải dãy số đầu Bot Token. Mở chat với "
-            "bot và bấm Start trước khi kiểm tra.",
+            "Mở chat với bot và bấm Start trước khi kiểm tra.",
             panel,
         )
         hint.setProperty("role", "small")
@@ -347,24 +318,20 @@ class SettingsPage(QWidget):
         box.addWidget(hint)
         if self.startup is not None:
             box.addWidget(self._startup_row(panel))
-        box.addWidget(
-            self._info(
-                "Kiểm tra kết nối không gửi tin; Gửi thử gửi một tin. Cả hai dùng ô đang "
-                "nhập và không tự lưu — nhấn Lưu để lịch nhắc dùng cấu hình mới. Để trống "
-                "cả hai ô để dùng cấu hình môi trường nếu có.",
-                panel,
-            )
-        )
         box.addStretch()
         actions = QHBoxLayout()
         actions.addStretch()
-        self.check_button = PushButton(Icon.SYNC, "Kiểm tra kết nối", panel)
+        self.check_button = PushButton(Icon.SYNC, "Kiểm tra", panel)
+        self.check_button.setToolTip("Kiểm tra cấu hình đang nhập, không gửi tin")
         self.check_button.clicked.connect(self.check_telegram)
         self.test_button = PushButton(Icon.SEND, "Gửi thử", panel)
+        self.test_button.setToolTip("Gửi một tin bằng cấu hình đang nhập")
         self.test_button.clicked.connect(self.test_telegram)
         self.save_button = PrimaryPushButton(Icon.ACCEPT, "Lưu", panel)
-        accent_button(self.save_button)
         self.save_button.setEnabled(False)
+        self.save_button.setToolTip(
+            "Áp dụng cho lịch nhắc. Để trống cả hai ô để dùng biến môi trường."
+        )
         self.save_button.clicked.connect(self.save)
         for button in (self.check_button, self.test_button, self.save_button):
             actions.addWidget(button)
@@ -380,12 +347,10 @@ class SettingsPage(QWidget):
         row.setSpacing(10)
         text = QVBoxLayout()
         text.setSpacing(2)
-        title = QLabel("Khởi động nhắc nền cùng Windows", frame)
+        title = QLabel("Nhắc nền cùng Windows", frame)
         title.setProperty("role", "field")
         hint = QLabel(
-            "Khi đăng nhập Windows, nhắc nền tự chạy ẩn để gửi lịch nhắc dù chưa mở "
-            "phần mềm. Áp dụng ngay, không cần nhấn Lưu; cũng tắt được ở Task Manager "
-            "→ Startup apps.",
+            "Tự chạy ẩn khi đăng nhập, áp dụng ngay.",
             frame,
         )
         hint.setProperty("role", "small")
@@ -408,9 +373,9 @@ class SettingsPage(QWidget):
             self.feedback.setText(str(error))
         else:
             self.feedback.setText(
-                "Nhắc nền sẽ tự chạy khi đăng nhập Windows."
+                "Đã bật nhắc nền cùng Windows."
                 if value
-                else "Đã tắt khởi động nhắc nền cùng Windows."
+                else "Đã tắt nhắc nền cùng Windows."
             )
         self._sync_startup()
 
@@ -420,26 +385,20 @@ class SettingsPage(QWidget):
         self.startup_switch.blockSignals(False)
 
     def _excel_section(self):
-        panel, box, self.excel_chip = self._panel(
-            "Sổ theo dõi Excel",
-            "Ghi một chiều từ dữ liệu ứng dụng vào file .xlsx có sẵn theo mẫu 14 cột A–N.",
-        )
-        box.addWidget(self._field("Vị trí tệp Excel làm việc", panel))
+        panel, box, self.excel_chip = self._panel("Sổ Excel")
+        box.addWidget(self._field("File làm việc", panel))
         row = QHBoxLayout()
         self.excel_file = LineEdit(panel)
-        self.excel_file.setPlaceholderText("Chọn file .xlsx có sẵn để ghi hồ sơ")
-        self.excel_file.setMinimumHeight(34)
-        browse = PushButton(Icon.FOLDER, "Duyệt vị trí…", panel)
-        browse.setMinimumWidth(130)
+        self.excel_file.setPlaceholderText("Chọn file .xlsx có sẵn")
+        browse = PushButton(Icon.FOLDER, "Chọn file", panel)
+        browse.setToolTip("File .xlsx có sẵn theo mẫu 14 cột A–N")
         browse.clicked.connect(self.choose_file)
         row.addWidget(self.excel_file, 1)
         row.addWidget(browse)
         box.addLayout(row)
         box.addWidget(
             self._info(
-                "File Excel tự cập nhật mỗi khi thêm, sửa hoặc xóa hồ sơ. Giữ các dòng có "
-                "sẵn, thêm/sửa theo mã hồ sơ; chỉ xóa dòng do ứng dụng từng ghi. Đổi file "
-                "áp dụng khi mở lại phần mềm.",
+                "Giữ dòng có sẵn, thêm/sửa theo mã hồ sơ. Đổi file cần mở lại phần mềm.",
                 panel,
             )
         )
@@ -447,9 +406,9 @@ class SettingsPage(QWidget):
         tiles.setSpacing(10)
         self.excel_tiles = {}
         for key, label in (
-            ("auto", "Tự động cập nhật"),
-            ("modified", "Lần ghi file gần nhất"),
-            ("written", "Số hồ sơ đã ghi"),
+            ("auto", "Tự động ghi"),
+            ("modified", "Ghi gần nhất"),
+            ("written", "Đã ghi"),
         ):
             tile = self._tile(label, panel)
             tiles.addWidget(tile, 1)
@@ -458,14 +417,13 @@ class SettingsPage(QWidget):
         box.addStretch()
         actions = QHBoxLayout()
         actions.addStretch()
-        self.open_excel_button = PushButton(Icon.DOCUMENT, "Mở file Excel", panel)
+        self.open_excel_button = PushButton(Icon.DOCUMENT, "Mở file", panel)
         self.open_excel_button.clicked.connect(self.open_excel)
         self.export_button = PushButton(Icon.SYNC, "Ghi lại ngay", panel)
         self.export_button.setToolTip("Ghi lại toàn bộ hồ sơ vào file Excel đang dùng")
         self.export_button.clicked.connect(self.export_now)
         self.export_button.setVisible(self.export is not None)
         self.excel_save_button = PrimaryPushButton(Icon.ACCEPT, "Lưu", panel)
-        accent_button(self.excel_save_button)
         self.excel_save_button.clicked.connect(self.save)
         for button in (
             self.open_excel_button,
@@ -480,6 +438,12 @@ class SettingsPage(QWidget):
 
     def show_section(self, index):
         self.nav_buttons[index].setChecked(True)
+        for number, (mark, icon, name, note) in enumerate(self.nav_parts):
+            on = number == index
+            color = COLORS["on_primary" if on else "primary"]
+            mark.setPixmap(colored_icon(icon, color).pixmap(QSize(16, 16)))
+            refresh_style(name, on=on)
+            refresh_style(note, on=on)
         self.stack.setCurrentIndex(index)
         self.crumb.setText(f"/  {self.SECTIONS[index][2]}")
         self.feedback.setText("")  # Messages belong to the section that made them.
@@ -511,63 +475,56 @@ class SettingsPage(QWidget):
         ok = database.integrity == "ok"
         _chip(
             self.data_chip,
-            "●  Hoạt động bình thường" if ok else "●  Có lỗi toàn vẹn",
+            "●  Bình thường" if ok else "●  Có lỗi toàn vẹn",
             "ok" if ok else "bad",
         )
         values = {
-            "connection": ("● Kết nối được", "", "Mở và đọc được tệp"),
+            "connection": ("Tốt", "", ""),
             "version": (
                 f"v{database.sqlite_version}",
                 "",
-                "Thư viện SQLite của Python",
+                "",
             ),
             "size": (f"{database.size_bytes / 1_048_576:.2f}", "MB", ""),
-            "records": (str(database.records), "bản ghi", ""),
-            "schema": (f"v{database.schema_version}", "", "Tự nâng cấp khi mở app"),
+            "records": (str(database.records), "hồ sơ", ""),
+            "schema": (f"v{database.schema_version}", "", ""),
             "integrity": (
                 "OK" if ok else "Lỗi",
                 "",
-                "PRAGMA quick_check" if ok else database.integrity[:120],
+                "" if ok else database.integrity[:120],
             ),
         }
         for key, (value, unit, note) in values.items():
             tile = self.data_tiles[key]
             tile.value.setText(value)
             tile.unit.setText(unit)
-            tile.note.setText(note)
-        self.data_checked.setText(
-            f"Kiểm tra gần nhất: hôm nay, {database.checked_at:%H:%M:%S}"
-        )
+            _note(tile, note)
+        self.data_checked.setText(f"Kiểm tra lúc {database.checked_at:%H:%M:%S}")
         sent = self.telegram_tiles["sent"]
         sent.value.setText(str(sent_today))
-        sent.unit.setText("thông báo")
-        sent.note.setText("Đã gửi thành công qua Telegram")
+        sent.unit.setText("tin")
         auto = self.excel_tiles["auto"]
         auto.value.setText("Bật")
-        auto.note.setText("Ghi khi lưu hoặc xóa hồ sơ")
+        auto.setToolTip("Ghi khi lưu hoặc xóa hồ sơ")
         modified = self.excel_tiles["modified"]
         written = self.excel_tiles["written"]
         if excel.exists:
             _chip(self.excel_chip, "●  Đang dùng", "ok")
             modified.value.setText(f"{excel.modified_at:%d/%m/%Y}")
             modified.unit.setText(f"{excel.modified_at:%H:%M}")
-            modified.note.setText("Theo thời gian sửa file")
+            _note(modified, "")
             written.value.setText(str(excel.written_records))
             written.unit.setText("hồ sơ")
-            written.note.setText("Do ứng dụng ghi vào file này")
         else:
-            _chip(self.excel_chip, "●  Không tìm thấy file", "bad")
+            _chip(self.excel_chip, "●  Không thấy file", "bad")
             for tile in (modified, written):
                 tile.value.setText("—")
                 tile.unit.setText("")
-            modified.note.setText("Chọn file .xlsx có sẵn rồi Lưu")
-            written.note.setText("")
+            _note(modified, "Chọn file rồi Lưu")
 
     def _status_failed(self, _error):
         _chip(self.data_chip, "●  Không đọc được", "bad")
-        self.data_checked.setText(
-            "Không đọc được cơ sở dữ liệu. Kiểm tra quyền truy cập thư mục dữ liệu."
-        )
+        self.data_checked.setText("Kiểm tra quyền truy cập thư mục dữ liệu.")
 
     # Actions (behaviour unchanged from the previous page) -------------------------
 
@@ -639,8 +596,7 @@ class SettingsPage(QWidget):
         self.save_button.setEnabled(True)
         self.excel_save_button.setEnabled(True)
         self.feedback.setText(
-            "Đã lưu cài đặt. Telegram áp dụng ở lần gửi tiếp theo khi nhắc nền đang bật. "
-            "Mở lại phần mềm để dùng file Excel đã chọn."
+            "Đã lưu. Telegram áp dụng từ lần gửi sau; đổi file Excel cần mở lại phần mềm."
         )
 
     def failed(self, error):
@@ -659,11 +615,7 @@ class SettingsPage(QWidget):
         self.check_button.setEnabled(False)
         self.test_button.setEnabled(False)
         _chip(self.telegram_chip, "●  Đang kết nối…", "busy")
-        self.feedback.setText(
-            "Đang gửi một tin kiểm tra Telegram…"
-            if send
-            else "Đang kiểm tra Telegram (không gửi tin nhắn)…"
-        )
+        self.feedback.setText("Đang gửi thử…" if send else "Đang kiểm tra…")
         started = time.perf_counter()
 
         def success(result):
@@ -675,13 +627,9 @@ class SettingsPage(QWidget):
             latency = self.telegram_tiles["latency"]
             latency.value.setText(str(elapsed))
             latency.unit.setText("ms")
-            latency.note.setText(
-                "Lần " + ("gửi thử" if send else "kiểm tra") + " vừa rồi"
-            )
             if name:
                 chat = self.telegram_tiles["chat"]
                 chat.value.setText(name)
-                chat.note.setText("Theo Chat ID đang nhập")
             self.feedback.setText(message)
             if send:
                 self.refresh_status()

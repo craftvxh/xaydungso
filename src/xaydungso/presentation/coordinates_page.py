@@ -2,17 +2,24 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
-from qfluentwidgets import Pivot
+from qfluentwidgets import Pivot, setCustomStyleSheet
 
+from xaydungso.presentation.components import PageHeader
 from xaydungso.presentation.extraction_tab import ExtractionTab
+from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.maps_tab import MapsTab
 from xaydungso.presentation.tasks import TaskRunner
-from xaydungso.presentation.theme import styled, ui_font
+from xaydungso.presentation.theme import (
+    CONTROL_HEIGHT,
+    qss,
+    style_controls,
+    styled,
+    ui_font,
+)
 
 SHEET = """
-QWidget#coordinates { background: @page; }
-QLabel { background: transparent; color: @text; font-size: @fs_body; }
-QLabel#coordinatesTitle { font-size: @fs_page; font-weight: 700; }
+QWidget#coordinates { background: @bg; }
+QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QStackedWidget { background: transparent; }
 """
 
@@ -26,12 +33,18 @@ class CoordinatesPage(QWidget):
         # Own queue: AutoCAD may take a minute and must not block saving records.
         self.runner = TaskRunner(self)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setContentsMargins(16, 4, 16, 12)
         layout.setSpacing(10)
-        title = QLabel("Trích xuất tọa độ", self)
-        title.setObjectName("coordinatesTitle")
-        layout.addWidget(title)
+        layout.addWidget(PageHeader("Trích xuất tọa độ", Icon.SCAN, "", self))
         self.pivot = Pivot(self)
+        sheet = qss(
+            "PivotItem { color: @text_secondary; background: transparent;"
+            " border: none; padding: 8px 12px; font-size: @fs_body; }"
+            " PivotItem:hover { color: @ink; }"
+            " PivotItem[isSelected=true] { color: @primary; font-weight: 600; }"
+        )
+        setCustomStyleSheet(self.pivot, sheet, sheet)
+        self.pivot.setFixedHeight(CONTROL_HEIGHT)
         self.stack = QStackedWidget(self)
         layout.addWidget(self.pivot, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.stack, 1)
@@ -54,6 +67,7 @@ class CoordinatesPage(QWidget):
             widget.objectName(), text, lambda: self.stack.setCurrentWidget(widget)
         )
         item.setFont(ui_font())
+        style_controls(widget)
 
     def refresh(self):
         """Shown again: choose the default map if none is, and recheck the files."""

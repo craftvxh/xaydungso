@@ -88,7 +88,7 @@ def test_every_page_explains_why_a_busy_window_stays_open():
             window.show()
             QTest.qWait(200)
             pages = window.stackedWidget
-            assert pages.count() == 6
+            assert pages.count() == 7
             for index in range(pages.count()):
                 page = pages.widget(index)
                 window.switchTo(page)

@@ -15,30 +15,34 @@ from qfluentwidgets import (
     PushButton,
     ScrollArea,
     TransparentToolButton,
-    setCustomStyleSheet,
 )
 
+from xaydungso.presentation.components import icon_label
 from xaydungso.presentation.forms import SavingDialog
 from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.motion import fade_in_window
-from xaydungso.presentation.record_widgets import icon_label
-from xaydungso.presentation.theme import COLORS, accent_button, qss, styled
+from xaydungso.presentation.theme import (
+    COLORS,
+    style_button,
+    style_controls,
+    styled,
+)
 
 FRAME_SHEET = """
-QFrame#dialogCard { background: @surface; border: 1px solid @outline_soft;
+QFrame#dialogCard { background: @surface; border: 1px solid @border_subtle;
     border-radius: 12px; }
-QFrame#dialogHeader { background: @surface_low; border: none;
-    border-bottom: 1px solid @outline_soft; border-top-left-radius: 12px;
+QFrame#dialogHeader { background: @surface; border: none;
+    border-bottom: 1px solid @border_subtle; border-top-left-radius: 12px;
     border-top-right-radius: 12px; }
 QFrame#dialogFooter { background: @surface; border: none;
-    border-top: 1px solid @outline_soft; border-bottom-left-radius: 12px;
+    border-top: 1px solid @border_subtle; border-bottom-left-radius: 12px;
     border-bottom-right-radius: 12px; }
 QWidget#dialogBody, QScrollArea { background: transparent; border: none; }
-QLabel { background: transparent; color: @text; font-size: @fs_body; }
+QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QLabel#dialogTitle { font-size: @fs_heading; font-weight: 600; }
-QLabel#dialogSubtitle { color: @muted; font-size: @fs_small; }
-QLabel#dialogIcon { background: @primary_container; border-radius: 6px; }
-QLabel#formError { color: @error; font-size: @fs_small; }
+QLabel#dialogSubtitle { color: @text_secondary; font-size: @fs_small; }
+QLabel#dialogIcon { background: @primary; border-radius: 6px; }
+QLabel#formError { color: @danger; font-size: @fs_small; }
 """
 MARGIN = 16  # Transparent margin around the card for its shadow.
 
@@ -74,7 +78,7 @@ class CardDialog(SavingDialog):
         shadow = QGraphicsDropShadowEffect(card)
         shadow.setBlurRadius(32)
         shadow.setOffset(0, 6)
-        shadow.setColor(QColor(15, 23, 42, 60))
+        shadow.setColor(QColor(41, 37, 36, 60))
         card.setGraphicsEffect(shadow)
         shell.addWidget(card)
         outer = QVBoxLayout(card)
@@ -84,7 +88,7 @@ class CardDialog(SavingDialog):
         self.header = QFrame(card)
         self.header.setObjectName("dialogHeader")
         header = QHBoxLayout(self.header)
-        header.setContentsMargins(20, 12, 14, 12)
+        header.setContentsMargins(24, 14, 16, 14)
         header.setSpacing(10)
         badge = icon_label(icon, 16, self.header, COLORS["on_primary"])
         badge.setObjectName("dialogIcon")
@@ -102,6 +106,9 @@ class CardDialog(SavingDialog):
         self.close_button = TransparentToolButton(Icon.CLOSE, self.header)
         self.close_button.setIconSize(QSize(12, 12))
         self.close_button.setToolTip("Đóng")
+        style_button(self.close_button, "tertiary", compact=True)
+        # Esc closes too; the first input gets the initial focus instead.
+        self.close_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.close_button.clicked.connect(self.reject)
         header.addWidget(badge)
         header.addLayout(titles)
@@ -115,7 +122,7 @@ class CardDialog(SavingDialog):
         body = QWidget()
         body.setObjectName("dialogBody")
         self.body = QVBoxLayout(body)
-        self.body.setContentsMargins(24, 18, 24, 18)
+        self.body.setContentsMargins(24, 24, 24, 24)
         self.body.setSpacing(12)
         scroll.setWidget(body)
         outer.addWidget(scroll, 1)
@@ -123,8 +130,8 @@ class CardDialog(SavingDialog):
         footer = QFrame(card)
         footer.setObjectName("dialogFooter")
         self.footer = QHBoxLayout(footer)
-        self.footer.setContentsMargins(20, 12, 20, 12)
-        self.footer.setSpacing(10)
+        self.footer.setContentsMargins(24, 12, 24, 12)
+        self.footer.setSpacing(8)
         self.footer_left = QVBoxLayout()
         self.footer_left.setSpacing(2)
         self.error = QLabel(footer)
@@ -132,16 +139,10 @@ class CardDialog(SavingDialog):
         self.error.setWordWrap(True)
         self.footer_left.addWidget(self.error)
         self.cancel_button = PushButton(cancel_text, footer)
-        self.cancel_button.setMinimumHeight(36)
-        soft = qss(
-            "PushButton { background: @surface_container; border: none;"
-            " border-radius: 6px; color: @text; padding: 0 18px; }"
-            " PushButton:hover { background: @surface_highest; }"
-            " PushButton:pressed { background: @outline_soft; }"
-        )
-        setCustomStyleSheet(self.cancel_button, soft, soft)
+        style_button(self.cancel_button, "secondary")
+        self.cancel_button.setMinimumWidth(90)
         self.save_button = PrimaryPushButton(save_text, footer)
-        accent_button(self.save_button)
+        style_button(self.save_button, "primary")
         self.save_button.setMinimumSize(110, 36)
         self.cancel_button.clicked.connect(self.reject)
         self.save_button.clicked.connect(self._submit)
@@ -171,6 +172,8 @@ class CardDialog(SavingDialog):
 
     def showEvent(self, event):
         super().showEvent(event)
+        # The subclass has built its body by now.
+        style_controls(self)
         parent = self.parentWidget()
         if parent is not None:
             centre = parent.frameGeometry().center()

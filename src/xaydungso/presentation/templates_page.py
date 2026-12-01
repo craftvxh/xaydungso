@@ -22,64 +22,71 @@ from qfluentwidgets import (
     SearchLineEdit,
     TransparentPushButton,
     TransparentToolButton,
-    setCustomStyleSheet,
 )
 
 from xaydungso.domain.records import ValidationError
 from xaydungso.domain.reminders import LOCAL_ZONE
 from xaydungso.domain.templates import VARIABLES, Template, render
+from xaydungso.presentation.components import DotStatus, PageHeader, icon_label
 from xaydungso.presentation.confirm import ConfirmBox
 from xaydungso.presentation.icons import Icon
-from xaydungso.presentation.record_widgets import compact_checkbox, icon_label
-from xaydungso.presentation.theme import COLORS, accent_button, qss, styled
+from xaydungso.presentation.record_widgets import compact_checkbox
+from xaydungso.presentation.theme import (
+    COLORS,
+    PANEL_GAP,
+    style_button,
+    style_controls,
+    styled,
+)
 
 HEADING = "Xây Dựng Số — Nhắc nhở"  # Same title the worker sends.
 EMOJI = ("🔔", "📁", "👤", "📅", "⚠️", "✅", "❗")
 DIVIDER = "────────────"
 
 SHEET = """
-QWidget#templates { background: @page; }
-QLabel { background: transparent; color: @text; font-size: @fs_body; }
-QLabel#tplTitle { font-size: @fs_page; font-weight: 700; }
-QLabel[role="muted"] { color: @muted; font-size: @fs_small; }
-QLabel[role="small"] { color: @muted; font-size: @fs_small; }
+QWidget#templates { background: @bg; }
+QLabel { background: transparent; color: @ink; font-size: @fs_body; }
+QLabel[role="muted"] { color: @text_secondary; font-size: @fs_small; }
+QLabel[role="small"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="panelTitle"] { font-size: @fs_heading; font-weight: 600; }
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="chip"] { background: @surface_container; color: @primary;
+QLabel[role="chip"] { background: @sidebar; color: @primary;
     border-radius: 8px; padding: 1px 8px; font-size: @fs_tiny; font-weight: 600; }
-QLabel#savedChip { color: @muted; font-size: @fs_small; }
-QLabel#savedChip[dirty="true"] { color: #b45309; font-weight: 600; }
-QFrame[role="panel"] { background: @surface; border: 1px solid @outline_soft;
+QFrame[role="panel"] { background: @surface; border: 1px solid @border;
     border-radius: 10px; }
 QWidget#tplList, QScrollArea { background: transparent; border: none; }
 QPushButton[role="tplCard"] { background: transparent; border: none;
     border-radius: 8px; text-align: left; }
-QPushButton[role="tplCard"]:hover { background: @surface_low; }
-QPushButton[role="tplCard"]:checked { background: @surface_container; }
+QPushButton[role="tplCard"]:hover { background: @table_header; }
+QPushButton[role="tplCard"]:checked { background: @selected; }
+QPushButton[role="tplCard"]:focus { border: 1px solid @accent; }
 QLabel[role="cardName"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="defaultChip"] { background: @surface_highest; color: @primary;
-    border-radius: 4px; padding: 0 6px; font-size: @fs_tiny; font-weight: 700; }
-QFrame#toolbarBox { background: @surface_low; border: 1px solid @outline_soft;
+QLabel[role="defaultChip"] { background: transparent; color: @text_secondary;
+    border: 1px solid @text_secondary; border-radius: 8px; padding: 0 6px;
+    font-size: @fs_tiny; font-weight: 500; }
+QFrame#toolbarBox { background: @table_header; border: 1px solid @border_subtle;
     border-radius: 8px; }
-QFrame#varBox { background: @surface_low; border: 1px solid @outline_soft;
+QFrame#varBox { background: @table_header; border: 1px solid @border_subtle;
     border-radius: 8px; }
-QFrame#previewFrame { background: @surface_low; border: 1px solid @outline_soft;
+QFrame#previewFrame { background: @table_header; border: 1px solid @border_subtle;
     border-radius: 8px; }
-QFrame#bubble { background: @surface; border: 1px solid @outline_soft;
+QFrame#bubble { background: @surface; border: 1px solid @border_subtle;
     border-radius: 8px; }
 QLabel#bubbleHead { font-size: @fs_body; font-weight: 700; }
-QLabel#botChip { background: #dbeafe; color: #1d4ed8; border-radius: 4px;
+QLabel#botChip { background: @info_surface; color: @info; border-radius: 4px;
     padding: 0 5px; font-size: @fs_tiny; font-weight: 700; }
 QLabel#previewText { font-size: @fs_body; }
 QFrame#tplFooter { background: @surface; border: none;
-    border-top: 1px solid @outline_soft; border-bottom-left-radius: 10px;
+    border-top: 1px solid @border_subtle; border-bottom-left-radius: 10px;
     border-bottom-right-radius: 10px; }
-QLabel#tplError { color: @error; font-size: @fs_small; }
+QLabel#tplError { color: @danger; font-size: @fs_small; }
 QPushButton[role="segment"] { background: transparent; border: 1px solid transparent;
-    border-radius: 6px; padding: 4px 10px; font-size: @fs_small; color: @muted; }
-QPushButton[role="segment"]:checked { background: @surface; color: @text;
-    border-color: @outline; font-weight: 600; }
-QFrame#segmentBox { background: @surface_low; border: 1px solid @outline_soft;
+    border-radius: 6px; padding: 4px 10px; font-size: @fs_small; color: @text_secondary; }
+QPushButton[role="segment"]:hover { background: @hover; }
+QPushButton[role="segment"]:focus { border-color: @accent; }
+QPushButton[role="segment"]:checked { background: @primary; color: @on_primary;
+    font-weight: 600; }
+QFrame#segmentBox { background: @table_header; border: 1px solid @border_subtle;
     border-radius: 8px; }
 """
 
@@ -133,29 +140,25 @@ class TemplatesPage(QWidget):
 
         # Header.
         self.back_button = TransparentPushButton("←  Quay lại Nhắc nhở", self)
-        self.back_button.setFixedHeight(26)
-        header = QHBoxLayout()
-        titles = QVBoxLayout()
-        titles.setSpacing(2)
-        title = QLabel("Cấu hình nội dung thông báo", self)
-        title.setObjectName("tplTitle")
-        subtitle = QLabel("Tạo và quản lý các mẫu nội dung dùng cho lịch nhắc", self)
-        subtitle.setProperty("role", "muted")
-        titles.addWidget(self.back_button, 0, Qt.AlignmentFlag.AlignLeft)
-        titles.addWidget(title)
-        titles.addWidget(subtitle)
-        header.addLayout(titles, 1)
+        style_button(self.back_button, "tertiary", compact=True)
+        layout.addWidget(self.back_button, 0, Qt.AlignmentFlag.AlignLeft)
+        header = PageHeader(
+            "Cấu hình nội dung thông báo",
+            Icon.SETTING,
+            "Tạo và quản lý các mẫu nội dung dùng cho lịch nhắc",
+            self,
+        )
         self.add_button = PrimaryPushButton(Icon.ADD, "Thêm mẫu", self)
-        accent_button(self.add_button)
-        header.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignBottom)
-        layout.addLayout(header)
+        header.add_actions(self.add_button)
+        layout.addWidget(header)
 
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(PANEL_GAP)
         body.addWidget(self._list_panel())
         body.addWidget(self._editor_panel(), 1)
         layout.addLayout(body, 1)
 
+        style_controls(self)
         self.back_button.clicked.connect(self._back)
         self.add_button.clicked.connect(self._new)
         self.search.textChanged.connect(lambda _: self._show_list())
@@ -187,7 +190,7 @@ class TemplatesPage(QWidget):
         self.reload_button = TransparentToolButton(Icon.SYNC, panel)
         self.reload_button.setToolTip("Tải lại")
         head.addWidget(title)
-        head.addWidget(self.count)
+        head.addWidget(self.count, 0, Qt.AlignmentFlag.AlignVCenter)
         head.addStretch()
         head.addWidget(self.reload_button)
         box.addLayout(head)
@@ -231,8 +234,7 @@ class TemplatesPage(QWidget):
         head.addWidget(icon_label(Icon.EDIT, 16, panel, COLORS["primary"]))
         title = QLabel("Chỉnh sửa mẫu thông báo", panel)
         title.setProperty("role", "panelTitle")
-        self.saved = QLabel(panel)
-        self.saved.setObjectName("savedChip")
+        self.saved = DotStatus("", "neutral", panel)
         head.addWidget(title)
         head.addStretch()
         head.addWidget(self.saved)
@@ -240,7 +242,6 @@ class TemplatesPage(QWidget):
 
         box.addWidget(self._field("Tên mẫu thông báo *"))
         self.name = LineEdit(panel)
-        self.name.setMinimumHeight(34)
         self.name.setPlaceholderText("VD: Nhắc hồ sơ sắp đến hạn")
         box.addWidget(self.name)
 
@@ -269,6 +270,7 @@ class TemplatesPage(QWidget):
         tools.addSpacing(8)
         for emoji in EMOJI:
             button = TransparentPushButton(emoji, toolbar)
+            style_button(button, "tertiary", compact=True)
             button.setFixedWidth(34)
             button.setToolTip("Chèn biểu tượng")
             button.clicked.connect(lambda _, e=emoji: self._insert(e))
@@ -321,7 +323,7 @@ class TemplatesPage(QWidget):
 
         preview_head = QHBoxLayout()
         preview_head.setSpacing(8)
-        preview_head.addWidget(icon_label(Icon.VIEW, 16, panel, COLORS["text"]))
+        preview_head.addWidget(icon_label(Icon.VIEW, 16, panel, COLORS["ink"]))
         preview_title = QLabel("Xem trước thông báo", panel)
         preview_title.setProperty("role", "panelTitle")
         preview_head.addWidget(preview_title)
@@ -391,18 +393,13 @@ class TemplatesPage(QWidget):
         foot.setContentsMargins(16, 10, 16, 10)
         foot.setSpacing(10)
         self.delete_button = TransparentPushButton(Icon.DELETE, "Xóa mẫu", footer)
-        danger = qss(
-            "TransparentPushButton { color: @error; }"
-            " TransparentPushButton:hover { background: #fee2e2; }"
-        )
-        setCustomStyleSheet(self.delete_button, danger, danger)
+        style_button(self.delete_button, "soft")
         self.error = QLabel(footer)
         self.error.setObjectName("tplError")
         self.feedback = self.error  # Where MainWindow says why it cannot close.
         self.error.setWordWrap(True)
         self.revert_button = PushButton("Hủy thay đổi", footer)
         self.save_button = PrimaryPushButton(Icon.ACCEPT, "Lưu mẫu", footer)
-        accent_button(self.save_button)
         foot.addWidget(self.delete_button)
         foot.addWidget(self.error, 1)
         foot.addWidget(self.revert_button)
@@ -413,7 +410,7 @@ class TemplatesPage(QWidget):
     @staticmethod
     def _field(text):
         label = QLabel(
-            text.replace(" *", f" <span style='color:{COLORS['error']}'>*</span>")
+            text.replace(" *", f" <span style='color:{COLORS['danger']}'>*</span>")
         )
         label.setProperty("role", "field")
         return label
@@ -567,10 +564,10 @@ class TemplatesPage(QWidget):
 
     def _set_dirty(self, dirty):
         self.dirty = dirty
-        self.saved.setText("●  Có thay đổi chưa lưu" if dirty else "●  Đã lưu")
-        self.saved.setProperty("dirty", dirty)
-        self.saved.style().unpolish(self.saved)
-        self.saved.style().polish(self.saved)
+        self.saved.set(
+            "Có thay đổi chưa lưu" if dirty else "Đã lưu",
+            "warning" if dirty else "success",
+        )
         self.save_button.setEnabled(dirty)
         self.revert_button.setEnabled(dirty)
 

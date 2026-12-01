@@ -1,7 +1,7 @@
 # Giao diện — Hướng dẫn thiết kế
 
 PyQt6 + **PyQt6-Fluent-Widgets** (`qfluentwidgets`), phong cách Windows 11. Thiết kế chi tiết
-lấy từ các bản Stitch người dùng cung cấp (bảng màu "Slate Minimal Desktop"). Mỗi trang cần
+lấy từ các bản Stitch người dùng cung cấp; component theo **Design System v2.0** (người dùng duyệt 02/12/2026). Mỗi trang cần
 người dùng nghiệm thu trên Windows.
 
 ## Nguyên tắc chung
@@ -14,11 +14,29 @@ người dùng nghiệm thu trên Windows.
 - Không dựng UI cho phần chưa có dữ liệu/quy tắc (Word, loại công trình, bản đồ quy hoạch,
   bộ lọc nâng cao, nhật ký xử lý…).
 
+## Design System v2.0
+
+Bốn lựa chọn đã chốt: Solid Selection sidebar, Icon Accent Card, Minimal Table, Outline Chip. Chỉ đổi
+component; bố cục, dữ liệu và hành vi giữ nguyên.
+
+- **Một nguồn token:** `COLORS`, `TONES`, `TYPE`, `BUTTONS` trong `presentation/theme.py`. Trang không ghi mã màu
+  (test chặn); dùng `@token` trong QSS hoặc `COLORS[...]`.
+- **Nút và ô nhập:** `style_controls(trang)` áp dụng theo loại widget: `PrimaryPushButton` chính, `PushButton` phụ,
+  nút trong suốt bậc ba; cao 36. Biến thể khác gọi `style_button` trước (`soft` cho xóa, `danger` trong hộp xác
+  nhận, `compact` trong bảng). Ô sai: `refresh_style(edit, wrong=True)`.
+- **`presentation/components.py`:** `PageHeader`, `StatCard`, `OutlineChip`, `DotStatus`, `EmptyState`,
+  `minimal_table()` (kèm `MinimalDelegate`), `cell_holder()`. Chỉ hiển thị, không có nghiệp vụ.
+- **Sidebar:** `SolidNavItem` trong `shell.py`, cao 40, icon 20; Tab + Enter/Space dùng được. Thu gọn 48px (Fluent
+  ghi cứng, không phải 56). Badge 0 luôn ẩn; badge hồ sơ màu nhấn để nổi trên mục đang chọn.
+- **Trạng thái:** chip viền cho hồ sơ/lịch/file; chấm tròn cho trạng thái hệ thống (nhắc nền, kết nối, đồng bộ).
+- **Trạng thái trống** phân biệt "chưa có dữ liệu" với "không tìm thấy".
+- Giữ dòng `feedback` của trang thay cho InfoBar vì `closeEvent` ghi vào đó.
+
 ## Màu, chữ, icon, chuyển động
 
-- **Theme sáng cố định**, không theo dark mode Windows, tắt Mica. Nền trang `#faf8ff`, thẻ và
-  bảng nền trắng, chữ gần đen `#131b2e`, chữ phụ `#44474c`, đường kẻ `#e4e5eb`. Màu chủ đạo navy
-  `#1d2b3e`, nút chính slate `#334155`. Badge: chưa hoàn thành vàng (`#fef3c7`/`#b45309`),
+- **Theme sáng cố định**, không theo dark mode Windows, tắt Mica. Nền trang `#faf8f5`, thanh bên và thanh tiêu đề `#f0ebe3`, thẻ và
+  bảng nền trắng, chữ `#292524`, chữ phụ `#57534e`, đường kẻ `#e7e1d8`. Màu chủ đạo, nút chính
+  `#44403c`; màu nhấn `#b45309` cho vạch mục đang chọn, ô đang nhập, vạch mục form. Badge: chưa hoàn thành vàng (`#fef3c7`/`#b45309`),
   hoàn thành xanh lá (`#dcfce7`/`#15803d`), lỗi/quá hạn đỏ (`#fee2e2`/`#b91c1c`).
   Token màu: `COLORS` trong `presentation/theme.py`.
 - `presentation/theme.py` ép nền trắng/chữ tối cho widget thường; widget có thiết kế riêng dùng
@@ -26,7 +44,7 @@ người dùng nghiệm thu trên Windows.
 - **Chữ:** một nơi khai báo trong `presentation/theme.py` — `FONT_FAMILIES` (Segoe UI),
   `MONO_FAMILIES` (Consolas) và thang cỡ `TYPE`; QSS dùng token `@font`, `@mono`, `@fs_*`, code
   Python dùng `ui_font()` / `mono_font()` / `set_mono()`. Không ghi cứng tên font hay `px`.
-  Thang cỡ: tiêu đề trang 22/700 · tiêu đề hộp thoại, khung, mục 16/600 · số thống kê 24/700 ·
+  Thang cỡ: tiêu đề trang 22/600 · tiêu đề hộp thoại, khung, mục 16/600 · số thống kê 28/600 ·
   nội dung, nút, ô nhập, bảng 13 · chữ phụ 12 · chip, badge, nhãn in hoa 11 · mã/ngày giờ 12.
   Consolas cho mã hồ sơ ở mọi nơi và ngày giờ trong bảng/lịch nhắc (khung chi tiết hồ sơ và ô
   nhập giữ Segoe UI vì hẹp).
@@ -36,20 +54,20 @@ người dùng nghiệm thu trên Windows.
 - **Icon:** Fluent UI System Icons của Microsoft (20px regular, MIT) trong `presentation/icons/`
   kèm `LICENSE`, dùng qua `presentation/icons.py` (`Icon.X`); tô màu bằng `colored_icon()`.
   Không dùng `FluentIcon` của qfluentwidgets.
-- **Ô tick:** 16px, bo 4px, slate khi chọn (bảng: `CompactCheckDelegate`; widget:
+- **Ô tick:** 16px, bo 4px, màu chủ đạo khi chọn (bảng: `CompactCheckDelegate`; widget:
   `compact_checkbox`). Bấm vào cột ô tick chỉ đánh dấu, không chọn dòng.
 - **Chuyển động** (`presentation/motion.py`, ~180 ms ease-out): khung chi tiết trượt mở, thanh
   thao tác hàng loạt mở dần, hộp thoại hiện dần và nhích lên. Chỉ hiệu ứng khi hiện; ẩn tức thì.
 - **Hộp xác nhận** `ConfirmBox` (`presentation/confirm.py`): chỉ hiện thẻ hộp thoại, phía sau làm
-  mờ nhẹ bằng lớp `#0F172A` ~30%; nút nguy hiểm màu đỏ; nút an toàn được focus sẵn.
+  mờ nhẹ bằng lớp `#292524` ~30%; nút nguy hiểm màu đỏ; nút an toàn được focus sẵn.
 - **Hộp thoại nhập liệu** dùng khung chung `presentation/card_dialog.py`: thẻ bo góc không viền
   hệ thống, tiêu đề có icon và nút đóng, kéo ở thanh tiêu đề, chân có Hủy / Lưu.
 
 ## Khung cửa sổ (`presentation/shell.py`)
 
 - `FluentWindow` 1280 × 800 lúc mở, **giữa màn hình** (vùng làm việc của màn hình đang có chuột; màn hình nhỏ thì giữ thanh tiêu đề trong màn hình). Thanh tiêu đề "Xây Dựng Số - Giải pháp chuyển đổi số",
-  thanh tiêu đề và thanh điều hướng nền `#f2f3ff`; không có dòng logo trong thanh điều hướng.
-- Mục: **Tổng quan**, **Quản lý hồ sơ**, **Nhắc nhở**, **Trích xuất tọa độ** ([đặc tả](coordinates.md)), và **Cài đặt** ở đáy. Badge: số hồ sơ chưa
+  thanh tiêu đề và thanh điều hướng nền `#f0ebe3`; không có dòng logo trong thanh điều hướng.
+- Mục: **Tổng quan**, **Quản lý hồ sơ**, **Nhắc nhở**, **Trích xuất tọa độ** ([đặc tả](coordinates.md)), **Tính toán** ([đặc tả](calculator.md)), và **Cài đặt** ở đáy. Badge: số hồ sơ chưa
   hoàn thành (Quản lý hồ sơ), số lịch nhắc hôm nay (Nhắc nhở, màu đỏ); ẩn khi bằng 0.
 - **Khay hệ thống** (`presentation/tray.py`, người dùng duyệt 19/11/2026): icon logo khi app đang
   mở. Nút X ẩn cửa sổ xuống khay, không hiện thông báo (người dùng chọn); **nhấp đúp** icon
@@ -60,6 +78,13 @@ người dùng nghiệm thu trên Windows.
   chỉ hiện lại cửa sổ đang chạy (kể cả đang ẩn ở khay) rồi thoát. Launcher VBS ghi
   `launcher-2.log` khi `launcher.log` đang bị bản đang chạy giữ.
 
+## Tính toán (`presentation/calculator_page.py`)
+
+Hai khung như Trích xuất tọa độ: thông số (danh sách nhóm tầng cuộn riêng) và kết quả. Ô sai viền
+đỏ, có tooltip; ô chưa nhập chỉ nêu tên. Thông báo rút gọn (5 ô thiếu, 2 lỗi đầu) để không chiếm
+chỗ danh sách tầng. Giá trị vượt giới hạn màu đỏ. Mật độ xây dựng và Hệ số sử dụng đất nổi bật, sáu kết quả còn lại là
+danh sách; cột nhập ghi "Số tầng trong nhóm". Icon `Icon.CALCULATOR`; Trích xuất tọa độ dùng `Icon.SCAN`.
+
 ## Tổng quan
 
 Xem [Dashboard](dashboard.md#tổng-quan-dashboard): 4 thẻ, bảng Hồ sơ cần chú ý, thẻ lịch sắp tới.
@@ -69,14 +94,14 @@ Xem [Dashboard](dashboard.md#tổng-quan-dashboard): 4 thẻ, bảng Hồ sơ c�
 - Tiêu đề có ô icon + **Mở sổ Excel / Tải lại / Thêm hồ sơ**. Thanh công cụ: ô tìm kiếm, bộ lọc
   trạng thái dạng segmented kèm số lượng, tổng số hồ sơ đang hiển thị.
 - Bảng (thứ tự người dùng chọn): ô tick, mã, họ tên, số điện thoại, địa chỉ, ngày tiếp nhận,
-  hạn xử lý, ngày hẹn trả, giao nhận, trạng thái (badge). Đường kẻ cột nhạt; cuộn ngang khi bảng
+  hạn xử lý, ngày hẹn trả, giao nhận, trạng thái (chip viền). Không kẻ cột; cuộn ngang khi bảng
   rộng hơn khung, phần dư chia cho Họ tên / Địa chỉ khi khung rộng hơn; kéo được độ rộng cột.
   Hạn đã qua của hồ sơ chưa hoàn thành hiển thị đỏ đậm. Phân trang 14 dòng; tìm kiếm/đổi bộ lọc
   về trang 1.
 - Tick nhiều dòng → thanh hàng loạt **Hoàn thành / Chưa hoàn thành / Xóa / Bỏ chọn**.
 - Khung **Chi tiết hồ sơ** (chỉ đọc) chỉ mở khi chọn một dòng, đóng bằng X: Thông tin hồ sơ;
   Quy trình & thời gian xử lý (nhãn Còn N ngày / Hôm nay / Quá hạn); Kết quả & tình trạng;
-  nút **Sửa hồ sơ**, chuông (tạo lịch nhắc), **Xóa hồ sơ**. Nhấp đúp dòng để sửa.
+  **Sửa hồ sơ** và chuông (tạo lịch nhắc) ở trên, **Xóa hồ sơ** tách riêng ở đáy. Nhấp đúp dòng để sửa.
 - Hộp thoại **Thêm hồ sơ mới / Sửa hồ sơ** (`record_dialog.py`): 1. Thông tin người nộp & địa
   điểm; 2. Quy trình & thời gian xử lý (định dạng `dd/MM/yyyy HH:mm`); 3. Tình trạng thẩm định &
   kết quả (thẻ chọn trạng thái, đóng dấu Bản vẽ kỹ thuật / Giấy phép XD, giao nhận, người ký

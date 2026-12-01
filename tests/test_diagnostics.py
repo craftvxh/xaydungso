@@ -82,7 +82,7 @@ def test_settings_page_sections_status_tiles_and_telegram_chip():
 
         idle()
         assert page.stack.currentIndex() == 0 and 'Dữ liệu' in page.crumb.text()
-        assert 'bình thường' in page.data_chip.text()
+        assert 'Bình thường' in page.data_chip.text()
         assert page.data_tiles['integrity'].value.text() == 'OK'
         assert page.data_tiles['schema'].value.text() == 'v8'
         assert page.excel_tiles['auto'].value.text() == 'Bật'
