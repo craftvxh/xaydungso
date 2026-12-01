@@ -270,20 +270,20 @@ tools.gate.set(); idle(); tools.gate = None
 assert tools.threads[0] != threading.get_ident()
 assert not tab.progress.isVisible()
 
-# Shown as STT, Y, X.
+# Shown as STT, X, Y.
 shown = [[tab.table.item(r, c).text() for c in range(3)] for r in range(4)]
-assert shown == [[str(i + 1), y, x] for i, (x, y) in enumerate(ROWS)]
+assert shown == [[str(i + 1), x, y] for i, (x, y) in enumerate(ROWS)]
 assert tab.state is State.REVIEW
 assert tab.copy_button.isEnabled() and not tab.open_button.isEnabled()
 
 # Copy keeps digits and order, and says it is unconfirmed.
 tab.copy_button.click()
 expected = [f'{y},{x}' for x, y in ROWS]
-assert app.clipboard().text().splitlines() == expected
+assert app.clipboard().text() == ' '.join(['PL', *expected, expected[0]])
 assert 'chưa được xác nhận' in page.feedback.text()
 
 # Selecting a cell shows where it was read.
-tab.table.setCurrentCell(1, 1)
+tab.table.setCurrentCell(1, 2)
 assert tab.view.mark.left() == 80 and tab.view.mark.top() == 50
 tab.table.setCurrentCell(1, 0)
 assert tab.view.mark.left() == 10 and tab.view.mark.right() == 140
@@ -297,7 +297,7 @@ assert cad.calls[1] == ('open', b.path) and ('draw', expected) in cad.calls
 assert 'chưa được lưu' in page.feedback.text() and tab.state is State.READY
 
 # Any edit needs a new confirmation, and AutoCAD gets the edited value.
-edit(0, 1, '407194.95')
+edit(0, 2, '407194.95')
 assert not tab.confirm.isChecked() and not tab.open_button.isEnabled()
 assert tab.state is State.REVIEW
 tab.confirm.setChecked(True)
@@ -309,7 +309,7 @@ assert cad.calls[1] == ('open', a.path)
 assert cad.calls[3][1][0] == '407194.95,2314219.82'
 
 # Selecting the same text again is not an edit.
-edit(0, 1, '407194.95')
+edit(0, 2, '407194.95')
 assert tab.confirm.isChecked()
 done()
 """
@@ -324,21 +324,21 @@ maps.create('A', dwg('a.dwg')); page.refresh(); idle()
 tab.map_box.setCurrentIndex(0)
 tools.table = Table(tuple(cells(doubt=2)), ('Ảnh mờ.',))
 tab.load_file(picture()); idle(); tab.extract(); idle()
-item = tab.table.item(2, 2)
+item = tab.table.item(2, 1)
 assert 'khác nhau' in item.toolTip() and ROWS[2][0].replace('8', '3') in item.toolTip()
 assert item.background().color().name() == '#fef3c7'
 assert item.text() == ROWS[2][0]  # Never replaced.
 assert 'Ảnh mờ.' in tab.issues.text() and '1 ô nghi vấn' in tab.issues.text()
 
 # An invalid value blocks; correcting it unblocks and clears the mark.
-edit(2, 2, '23142O2.41')
+edit(2, 1, '23142O2.41')
 assert item.background().color().name() == '#fee2e2'
 assert not tab.confirm.isEnabled() and not tab.copy_button.isEnabled()
 assert tab.table.rows()[2][0] == '23142O2.41'  # Not repaired.
-edit(2, 2, '2314202,41')
+edit(2, 1, '2314202,41')
 assert tab.table.doubts() == 0 and tab.confirm.isEnabled()
 assert 'lẫn' in tab.issues.text()
-edit(2, 2, '2314202.41')
+edit(2, 1, '2314202.41')
 assert 'lẫn' not in tab.issues.text()
 
 # Add after the current row, remove, order kept.
@@ -347,7 +347,7 @@ tab.table.setCurrentCell(1, 1)
 tab.add_button.click()
 assert len(tab.table.points) == 5 and tab.table.rows()[2] == ('', '')
 assert not tab.confirm.isChecked() and not tab.copy_button.isEnabled()
-edit(2, 1, '407193.00'); edit(2, 2, '2314202.60')
+edit(2, 2, '407193.00'); edit(2, 1, '2314202.60')
 assert tab.table.checked.valid
 tab.table.setCurrentCell(2, 1)
 tab.remove_button.click()
@@ -465,7 +465,7 @@ assert abs(x0 - 50) < 4 and abs(y0 - 40) < 4 and abs(x1 - 250) < 4 and abs(y1 - 
 assert tab.area_button.isVisible()
 tab.extract(); idle()
 assert tools.seen[-1][:2] == (y1 - y0, x1 - x0)
-tab.table.setCurrentCell(0, 2)
+tab.table.setCurrentCell(0, 1)
 assert tab.view.mark.left() == 10 + x0 and tab.view.mark.top() == 20 + y0
 # Dragging beyond the picture stays inside it.
 QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=at(100, 100))

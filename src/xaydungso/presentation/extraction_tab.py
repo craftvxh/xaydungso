@@ -197,7 +197,8 @@ class ExtractionTab(QWidget):
         self.map_path.setTextFormat(Qt.TextFormat.PlainText)
         box.addWidget(self.map_path)
         actions = QHBoxLayout()
-        self.copy_button = PushButton("Sao chép Y,X", panel)
+        self.copy_button = PushButton("Sao chép lệnh PL", panel)
+        self.copy_button.setToolTip("Dán vào dòng lệnh AutoCAD rồi nhấn Enter hai lần")
         self.open_button = PrimaryPushButton("Mở AutoCAD", panel)
         accent_button(self.open_button)
         actions.addStretch()
@@ -479,7 +480,7 @@ class ExtractionTab(QWidget):
         if not checked.valid:
             return
         QApplication.clipboard().setText(clipboard_text(checked.points))
-        text = f"Đã sao chép {len(checked.points)} điểm theo thứ tự Y,X."
+        text = f"Đã sao chép {len(checked.points)} điểm thành lệnh PL."
         if not self.confirm.isChecked():
             text += " Lưu ý: tọa độ chưa được xác nhận."
         self.message.emit(text)

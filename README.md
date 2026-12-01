@@ -19,7 +19,7 @@ qua Telegram / Windows và ghi sổ theo dõi Excel. Chạy cục bộ, không c
 - **Nhắc nhở**: lịch riêng theo *hạn xử lý − khoảng báo trước*, gửi trong 07:00–23:00 qua Telegram
   và Windows Notification (trạng thái/thử lại từng kênh); tiến trình nhắc nền chạy cả khi đóng cửa
   sổ. **Cấu hình** quản lý mẫu nội dung thông báo có biến `{{ma_ho_so}}`, `{{ho_ten}}`, `{{han_xu_ly}}`.
-- **Trích xuất tọa độ**: đọc bảng tọa độ từ ảnh (offline), đối chiếu và sửa, sao chép Y,X, mở bản đồ DWG trong
+- **Trích xuất tọa độ**: đọc bảng tọa độ từ ảnh (offline), đối chiếu và sửa, sao chép lệnh PL, mở bản đồ DWG trong
   AutoCAD, vẽ đường bao và phóng tới thửa; không tự lưu bản vẽ. Quản lý danh sách bản đồ DWG
   ([hướng dẫn](.claude/docs/coordinates.md#hướng-dẫn-sử-dụng)).
 - **Cài đặt**: thông tin cơ sở dữ liệu (chỉ đọc), Bot Token/Chat ID Telegram (kiểm tra, gửi thử;
