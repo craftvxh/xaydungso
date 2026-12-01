@@ -4,6 +4,10 @@
 #define AppName "Xây Dựng Số"
 #define AppVersion "0.1.0"
 #define AppExe "XayDungSo.exe"
+; Bản thử: ISCC.exe /DDist=..\dist\ce packaging\xaydungso.iss
+#ifndef Dist
+  #define Dist "..\dist"
+#endif
 
 [Setup]
 ; Giữ nguyên AppId qua mọi phiên bản để bản mới cài đè bản cũ.
@@ -16,7 +20,7 @@ AppPublisher=Xây Dựng Số
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\XayDungSo
 DisableProgramGroupPage=yes
-OutputDir=..\dist
+OutputDir={#Dist}
 OutputBaseFilename=xaydungso_setup
 SetupIconFile=xaydungso.ico
 UninstallDisplayIcon={app}\{#AppExe}
@@ -33,7 +37,7 @@ CloseApplications=no
 Name: "desktopicon"; Description: "Tạo lối tắt ngoài Desktop"; Flags: unchecked
 
 [Files]
-Source: "..\dist\XayDungSo\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Dist}\XayDungSo\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

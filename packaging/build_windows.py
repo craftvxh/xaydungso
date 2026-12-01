@@ -1,10 +1,14 @@
-"""Run on Windows: uv run python packaging/build_windows.py."""
+"""Run on Windows: uv run python packaging/build_windows.py [--dist FOLDER]."""
 
+import argparse
 import subprocess
 from pathlib import Path
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dist", default="dist", help="output folder")
+    options = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     subprocess.run(
         ["uv", "sync", "--locked", "--group", "packaging"], cwd=root, check=True
@@ -32,6 +36,15 @@ def main() -> None:
             "tzdata",
             "--hidden-import",
             "xaydungso.worker",
+            # OCR: models and configuration; engine modules are imported by name.
+            "--collect-data",
+            "rapidocr",
+            "--hidden-import",
+            "rapidocr.inference_engine.onnxruntime",
+            "--hidden-import",
+            "win32com.client",
+            "--hidden-import",
+            "pythoncom",
             # Absolute sources: --specpath build makes relative ones resolve
             # against build/, not the project root.
             "--add-data",
@@ -45,7 +58,7 @@ def main() -> None:
             "--specpath",
             "build",
             "--distpath",
-            "dist",
+            options.dist,
             "--workpath",
             "build/pyinstaller",
             "src/xaydungso/__main__.py",
@@ -53,6 +66,9 @@ def main() -> None:
         cwd=root,
         check=True,
     )
+    # OpenCV's video reader (30 MB) is loaded only for video files.
+    for codec in (root / options.dist / "XayDungSo").rglob("opencv_videoio_ffmpeg*"):
+        codec.unlink()
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 from qfluentwidgets import FluentWindow, NavigationItemPosition
 
 from xaydungso.core.config import AppSettings
+from xaydungso.presentation.coordinates_page import CoordinatesPage
 from xaydungso.presentation.dashboard import DashboardPage
 from xaydungso.presentation.icons import LOGO, Icon
 from xaydungso.presentation.pages import RecordsPage, RemindersPage
@@ -36,6 +37,8 @@ class MainWindow(FluentWindow):
         diagnostics=None,
         startup=None,
         tray=None,
+        maps=None,
+        extraction=None,
     ):
         super().__init__()
         self.setMicaEffectEnabled(False)
@@ -58,6 +61,12 @@ class MainWindow(FluentWindow):
         self.addSubInterface(self.dashboard_page, Icon.HOME, "Tổng quan")
         self.addSubInterface(self.records_page, Icon.FOLDER, "Quản lý hồ sơ")
         self.addSubInterface(self.reminders_page, Icon.RINGER, "Nhắc nhở")
+        self.coordinates_page = None
+        if maps is not None:
+            self.coordinates_page = CoordinatesPage(maps, extraction, self)
+            self.addSubInterface(
+                self.coordinates_page, Icon.LAYOUT, "Trích xuất tọa độ"
+            )
         if user_settings is not None:
             self.settings_page = SettingsPage(
                 user_settings,
@@ -166,6 +175,12 @@ class MainWindow(FluentWindow):
     def _page_changed(self, *_):
         if self.stackedWidget.currentWidget() is self.dashboard_page:
             self.dashboard_page.refresh()
+        elif (
+            self.coordinates_page is not None
+            and self.stackedWidget.currentWidget() is self.coordinates_page
+        ):
+            # Files may have been moved since: check them when shown.
+            self.coordinates_page.refresh()
 
     def closeEvent(self, event):
         if self.tray is not None and not self.quitting:
@@ -176,6 +191,14 @@ class MainWindow(FluentWindow):
         if self.runner.busy:
             self.stackedWidget.currentWidget().feedback.setText(
                 "Đang xử lý dữ liệu. Vui lòng đợi hoàn tất rồi đóng cửa sổ."
+            )
+            event.ignore()
+            return
+        if self.coordinates_page is not None and self.coordinates_page.runner.busy:
+            self.switchTo(self.coordinates_page)
+            self.coordinates_page.feedback.setText(
+                "Đang làm việc với AutoCAD hoặc bản đồ. Hãy kiểm tra hộp thoại trong "
+                "AutoCAD, đợi hoàn tất rồi đóng cửa sổ."
             )
             event.ignore()
             return

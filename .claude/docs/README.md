@@ -14,6 +14,7 @@ kiểm chứng.
 | [excel.md](excel.md) | Ghi sổ Excel có sẵn và mapping 14 cột A–N |
 | [reminders.md](reminders.md) | Nhắc nhở, mẫu thông báo, vận hành worker |
 | [settings.md](settings.md) | Cài đặt: Dữ liệu, Telegram Bot, Sổ theo dõi Excel |
+| [coordinates.md](coordinates.md) | Trích xuất tọa độ và quản lý bản đồ DWG: kế hoạch, kết quả, hướng dẫn sử dụng |
 
 Trang tải xuống tĩnh (GitHub Pages): `website/` — sửa tên tệp phát hành trong `website/js/config.js`; triển khai bằng `.github/workflows/deploy-website.yml`.
 
@@ -38,7 +39,7 @@ Triển khai theo module và thứ tự phụ thuộc; mỗi giai đoạn có te
 | Phase | Nội dung | Trạng thái |
 |---|---|---|
 | 01 | Foundation: PyQt6/QFluentWidgets, logging, tests, docs | Xong |
-| 02 | SQLite schema, domain, repository | Xong — schema v7 |
+| 02 | SQLite schema, domain, repository | Xong — schema v8 |
 | 03–04 | Quản lý hồ sơ: danh sách, chi tiết, form, CRUD, thao tác hàng loạt, phân trang | Xong — chờ người dùng nghiệm thu |
 | 05 | Nhắc nhở: lịch theo hạn − báo trước, worker, Telegram + Windows, mẫu thông báo | Xong — cần kiểm chứng gửi thật/popup thật trên Windows |
 | 05-D | Tổng quan (Dashboard) | Xong — chờ nghiệm thu |
@@ -46,10 +47,11 @@ Triển khai theo module và thứ tự phụ thuộc; mỗi giai đoạn có te
 | 06-S | Cài đặt: Dữ liệu, Telegram, Excel | Xong — chờ nghiệm thu |
 | UI | Giao diện theo thiết kế Stitch, icon Windows 11, hiệu ứng, hộp xác nhận | Xong — tiếp tục chỉnh theo phản hồi |
 | 07 | Kiểm thử tích hợp và đóng gói Windows (`.exe`) | Script build có sẵn; chưa build/nghiệm thu |
+| CE | Trích xuất tọa độ, quản lý bản đồ DWG, mở AutoCAD ([kế hoạch](coordinates.md)) | CE-00 xong; CE-01 xong code, test thật trên DWG tạm, chờ đối chiếu DWG thật; CE-02 xong, chờ nghiệm thu; CE-03 → CE-08 xong code và test; chờ ảnh thật, DWG thật, máy sạch |
 | Sau | Tạo văn bản Word, tính toán xây dựng chuyên ngành | Hoãn — chờ mẫu và quy tắc |
 
 Ngoài phạm vi (CLAUDE.md): nhập Excel → SQLite, cloud, sao lưu/khôi phục database, đa người dùng.
-Chưa có đặc tả: loại công trình, bản đồ quy hoạch, nhật ký xử lý, tự phát hiện Chat ID,
+Chưa có đặc tả: loại công trình, bản đồ quy hoạch (khác danh sách file DWG của CE-02), nhật ký xử lý, tự phát hiện Chat ID,
 installer. Đã có: nhắc nền tự chạy khi đăng nhập (lối tắt Startup).
 
 ## Quyết định đã thay thế
@@ -73,6 +75,7 @@ Không quay lại các quyết định cũ chỉ vì đọc được lịch sử
 | Icon cửa sổ là icon Fluent "building" | Logo người dùng cung cấp (`presentation/logo.svg`, `packaging/xaydungso.ico`) |
 | Tài liệu trong `docs/` nhiều thư mục; `AGENTS.md`, `CONTEXT.md`, `process.md` ở gốc | Tất cả trong `.claude/` (CLAUDE.md, docs/, process.md); `docs/` chỉ còn mẫu Excel |
 | BAT giữ terminal | Chạy ẩn qua VBS, lỗi bằng hộp thoại/log |
+| Trang "Văn bản GPXD" tạo file Word từ mẫu (27/11/2026) | Đã loại bỏ theo yêu cầu người dùng (30/11/2026); tạo văn bản Word trở lại trạng thái hoãn |
 
 ## Kiểm chứng
 

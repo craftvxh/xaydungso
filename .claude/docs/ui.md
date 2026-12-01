@@ -49,7 +49,7 @@ người dùng nghiệm thu trên Windows.
 
 - `FluentWindow` 1280 × 800 lúc mở, **giữa màn hình** (vùng làm việc của màn hình đang có chuột; màn hình nhỏ thì giữ thanh tiêu đề trong màn hình). Thanh tiêu đề "Xây Dựng Số - Giải pháp chuyển đổi số",
   thanh tiêu đề và thanh điều hướng nền `#f2f3ff`; không có dòng logo trong thanh điều hướng.
-- Mục: **Tổng quan**, **Quản lý hồ sơ**, **Nhắc nhở**, và **Cài đặt** ở đáy. Badge: số hồ sơ chưa
+- Mục: **Tổng quan**, **Quản lý hồ sơ**, **Nhắc nhở**, **Trích xuất tọa độ** ([đặc tả](coordinates.md)), và **Cài đặt** ở đáy. Badge: số hồ sơ chưa
   hoàn thành (Quản lý hồ sơ), số lịch nhắc hôm nay (Nhắc nhở, màu đỏ); ẩn khi bằng 0.
 - **Khay hệ thống** (`presentation/tray.py`, người dùng duyệt 19/11/2026): icon logo khi app đang
   mở. Nút X ẩn cửa sổ xuống khay, không hiện thông báo (người dùng chọn); **nhấp đúp** icon

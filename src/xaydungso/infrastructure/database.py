@@ -120,6 +120,21 @@ MIGRATIONS = (
             " 0, strftime('%Y-%m-%dT%H:%M:%S+00:00','now'))",
         ),
     ),
+    # DWG maps (Trích xuất tọa độ): paths only, no file content.
+    Migration(
+        8,
+        (
+            """CREATE TABLE ban_do (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ten_ban_do TEXT NOT NULL CHECK(length(trim(ten_ban_do)) > 0),
+            duong_dan TEXT NOT NULL UNIQUE CHECK(length(trim(duong_dan)) > 0),
+            mac_dinh INTEGER NOT NULL DEFAULT 0 CHECK(mac_dinh IN (0,1)),
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )""",
+            # At most one default map.
+            "CREATE UNIQUE INDEX one_default_map ON ban_do(mac_dinh) WHERE mac_dinh=1",
+        ),
+    ),
 )
 
 

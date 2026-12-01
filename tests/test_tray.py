@@ -65,6 +65,50 @@ def test_close_hides_to_tray_and_quit_exits():
                            Reminders(SqliteReminders(database)), Background(), None,
                            Dashboard(SqliteDashboard(database)), tray=False)
         assert plain.tray is None  # Without a tray, X closes as before.
+        # Exiting Python with a job still on a pool thread crashes (0xC0000409);
+        # the app itself refuses to close while its runner is busy.
+        for _ in range(1000):
+            if not (window.runner.busy or plain.runner.busy):
+                break
+            QTest.qWait(5)
+        assert not window.runner.busy and not plain.runner.busy
+    """)
+
+
+def test_every_page_explains_why_a_busy_window_stays_open():
+    run_python("""
+        import threading
+        from PyQt6.QtTest import QTest
+        from PyQt6.QtWidgets import QApplication
+        from xaydungso import app as application
+        from xaydungso.presentation.main_window import MainWindow
+
+        def check(window):
+            del MainWindow.show  # Back to QWidget's own.
+            window.show()
+            QTest.qWait(200)
+            pages = window.stackedWidget
+            assert pages.count() == 6
+            for index in range(pages.count()):
+                page = pages.widget(index)
+                window.switchTo(page)
+                while window.runner.busy or window.coordinates_page.runner.busy:
+                    QTest.qWait(5)
+                gate = threading.Event()
+                window.runner.submit(gate.wait, lambda _: None, lambda _: None)
+                window.quitting = True
+                closed = window.close()
+                message = page.feedback.text()
+                gate.set()
+                while window.runner.busy:
+                    QTest.qWait(5)
+                assert not closed and 'Đang xử lý' in message, page.objectName()
+            window.quit_app()
+
+        MainWindow.show = check
+        # check() has already quit; there is no event loop left to run.
+        QApplication.exec = lambda *_: 0
+        assert application.main() == 0
     """)
 
 

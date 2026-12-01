@@ -1,5 +1,6 @@
 """Shared locations for GUI and GUI-independent reminder worker (Windows)."""
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -19,3 +20,12 @@ def template_path() -> Path:
         Path(__file__).resolve().parents[3]
         / "docs/modules/excel/templates/so_theo_doi.xlsx"
     )
+
+
+def ocr_models() -> Path:
+    """Recognition models: shipped with the package, never downloaded."""
+    # find_spec does not import rapidocr (slow, and not needed to find a folder).
+    package = importlib.util.find_spec("rapidocr")
+    if package is None or not package.origin:
+        return Path("rapidocr/models")  # Reported as missing when used.
+    return Path(package.origin).parent / "models"
