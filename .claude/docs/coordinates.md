@@ -218,7 +218,7 @@ vấn. Các profile cho chữ số khác nhau thì đánh dấu nghi vấn.
 ## CE-05 — Coordinate Processing
 
 `CoordinatePoint(index, x, y)` dùng `Decimal`; CAD `(x, y)` = địa chính `(Y, X)`. Parse, kiểm tra
-thiếu/trùng/định dạng/bất thường/tự cắt; xuất clipboard và `_PLINE` theo plan. Cảnh báo, không sửa.
+thiếu/trùng/định dạng/bất thường/tự cắt; xuất clipboard dạng lệnh `PL`. Cảnh báo, không sửa.
 
 **Đã làm** — `domain/coordinate_parser.py`. Chỉ nhận số có một cách hiểu: `407.194` và `2.314.219` (không rõ nghìn hay thập
 phân) bị từ chối, chữ `O`/`l` không được đổi thành số. Lỗi thì chặn; khoảng bất thường, trùng, tự cắt, lệch số chữ số chỉ
@@ -279,7 +279,7 @@ sạch không có Python/VC++, ảnh thật, DWG thật, AutoCAD chưa cài (ch�
 
 1. Nhận ảnh từ file hoặc clipboard.
 2. Trích xuất được bảng tọa độ.
-3. Hiển thị đúng thứ tự Y, X.
+3. Hiển thị cột X, Y; xuất sang CAD theo thứ tự Y, X.
 4. Sửa được kết quả; chỉ dữ liệu đã xác nhận được gửi sang CAD.
 5. Copy được tọa độ.
 6. CRUD bản đồ đầy đủ, bền vững trong SQLite sau khi khởi động lại.
@@ -292,6 +292,13 @@ sạch không có Python/VC++, ảnh thật, DWG thật, AutoCAD chưa cài (ch�
 13. Hoạt động offline, không treo giao diện.
 14. Không ảnh hưởng module hiện tại; database v7 nâng cấp không mất dữ liệu.
 15. Có unit test, tài liệu hướng dẫn; đã kiểm thử thật trên Windows với AutoCAD.
+
+## Quyết định đã thay thế
+
+| Trước | Hiện tại |
+|---|---|
+| Bảng kết quả: STT, Y, X | STT, **X, Y** (người dùng, 01/12/2026) |
+| Clipboard mỗi dòng một cặp `Y,X`; `autocad_script` xuất `_PLINE`…`_Close` | Một dòng `PL Y,X Y,X …` kết thúc bằng điểm đầu; danh sách đã khép kín thì không lặp thêm. Không có ký tự xuống dòng ở cuối: dán xong nhấn Enter hai lần (nhận điểm cuối, kết thúc lệnh) (người dùng, 01/12/2026) |
 
 ## Giả định và TBD
 

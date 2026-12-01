@@ -271,9 +271,11 @@ def _crossing(points) -> tuple[int, int] | None:
 
 
 def clipboard_text(points: Sequence[CoordinatePoint]) -> str:
-    """One "Y,X" line per point, digits exactly as confirmed."""
-    return "\n".join(f"{x:f},{y:f}" for x, y in to_cad(points))
+    """One AutoCAD line, "PL Y,X Y,X ...", ending on the first point again.
 
-
-def autocad_script(points: Sequence[CoordinatePoint]) -> str:
-    return f"_PLINE\n{clipboard_text(points)}\n_Close"
+    Digits exactly as confirmed. A list that already closes is not closed twice.
+    """
+    vertices = [f"{x:f},{y:f}" for x, y in to_cad(points)]
+    if (points[0].x, points[0].y) != (points[-1].x, points[-1].y):
+        vertices.append(vertices[0])
+    return " ".join(["PL", *vertices])

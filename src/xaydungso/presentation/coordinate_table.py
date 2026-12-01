@@ -1,4 +1,4 @@
-"""Editable STT / Y / X table. Shows doubts and errors; never changes a value."""
+"""Editable STT / X / Y table. Shows doubts and errors; never changes a value."""
 
 from dataclasses import dataclass, field
 
@@ -11,9 +11,9 @@ from xaydungso.domain.coordinate_parser import Checked, Level, check_rows
 from xaydungso.domain.coordinate_table import Cell, Table
 from xaydungso.presentation.theme import COLORS, mono_font, qss
 
-HEADERS = ("STT", "Y (m)", "X (m)")
-INDEX, Y, X = range(3)
-COLUMN = {"y": Y, "x": X}
+HEADERS = ("STT", "X (m)", "Y (m)")
+INDEX, X, Y = range(3)
+COLUMN = {"x": X, "y": Y}
 ERROR_BG, DOUBT_BG = "#fee2e2", COLORS["pending_bg"]
 
 
@@ -86,7 +86,7 @@ class CoordinateTable(TableWidget):
         row = row + 1 if row >= 0 else len(self.points)
         self.points.insert(row, Point())
         self._fill()
-        self.setCurrentCell(row, Y)
+        self.setCurrentCell(row, X)
         self.edited.emit()
 
     def remove_point(self):
@@ -95,7 +95,7 @@ class CoordinateTable(TableWidget):
             del self.points[row]
             self._fill()
             if self.points:
-                self.setCurrentCell(min(row, len(self.points) - 1), Y)
+                self.setCurrentCell(min(row, len(self.points) - 1), X)
             self.edited.emit()
 
     def _fill(self):

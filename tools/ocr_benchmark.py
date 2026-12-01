@@ -1,7 +1,7 @@
 """Score coordinate extraction on real images with human-checked answers.
 
 Put each image in one folder with a text file of the same name holding the right
-answer, one "Y,X" line per point (the format "Sao chép Y,X" produces):
+answer, one "Y,X" line per point:
 
     thua_12.png
     thua_12.txt      407194.90,2314219.82

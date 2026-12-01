@@ -6,7 +6,6 @@ import pytest
 
 from xaydungso.domain.coordinate_parser import (
     Level,
-    autocad_script,
     check_rows,
     clipboard_text,
     parse_number,
@@ -96,11 +95,26 @@ def test_valid_rows():
 def test_output_formats():
     points = check_rows(ROWS).points
     expected = (
-        "407194.90,2314219.82\n407196.10,2314202.93\n"
-        "407191.63,2314202.41\n407190.28,2314219.48"
+        "PL 407194.90,2314219.82 407196.10,2314202.93 "
+        "407191.63,2314202.41 407190.28,2314219.48 407194.90,2314219.82"
     )
     assert clipboard_text(points) == expected
-    assert autocad_script(points) == f"_PLINE\n{expected}\n_Close"
+    # A printed list that repeats its first point gives the same command.
+    closed = check_rows([*ROWS, ROWS[0]]).points
+    assert clipboard_text(closed) == expected
+    same_value = check_rows([*ROWS, ("2314219.820", "407194.90")]).points
+    assert clipboard_text(same_value).split()[-1] == "407194.90,2314219.820"
+    assert len(clipboard_text(same_value).split()) == 6
+
+
+def test_output_matches_the_approved_example():
+    expected = (
+        "PL 408462.29,2314910.80 408462.90,2314899.49 408463.43,2314889.68 "
+        "408451.74,2314889.45 408446.15,2314892.60 408444.29,2314902.29 "
+        "408443.01,2314908.92 408462.29,2314910.80"
+    )
+    rows = [tuple(p.split(",")[::-1]) for p in expected.split()[1:-1]]
+    assert clipboard_text(check_rows(rows).points) == expected
 
 
 def test_output_never_uses_exponent_or_rounds():
@@ -108,8 +122,8 @@ def test_output_never_uses_exponent_or_rounds():
     assert not check_rows(rows).valid
     rows[2] = ("1000001", "500000.10")
     text = clipboard_text(check_rows(rows).points)
-    assert text.splitlines()[0] == "500000,1000000"
-    assert text.splitlines()[1] == "500001,1000000.1000000000"
+    assert text.split()[1] == "500000,1000000"
+    assert text.split()[2] == "500001,1000000.1000000000"
 
 
 def test_order_is_kept():
