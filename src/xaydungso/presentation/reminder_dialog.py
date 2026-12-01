@@ -10,10 +10,11 @@ from xaydungso.domain.records import ValidationError, format_duration
 from xaydungso.domain.reminders import LOCAL_ZONE, make_deadline_reminder
 from xaydungso.domain.templates import Template, render
 from xaydungso.presentation.card_dialog import CardDialog
+from xaydungso.presentation.components import OutlineChip, icon_label
 from xaydungso.presentation.forms import DurationInput, deadline_input
 from xaydungso.presentation.icons import Icon
-from xaydungso.presentation.record_widgets import compact_checkbox, icon_label
-from xaydungso.presentation.theme import COLORS
+from xaydungso.presentation.record_widgets import compact_checkbox
+from xaydungso.presentation.theme import COLORS, CONTROL_HEIGHT
 
 # Used when no saved templates are passed in (e.g. tests, missing store).
 FALLBACK = (Template(None, "Mặc định", "Hồ sơ {{ma_ho_so}} — {{ho_ten}}", True),)
@@ -31,33 +32,29 @@ class MessageEdit(PlainTextEdit):
 
 
 SHEET = """
-QLabel[role="letter"] { background: @surface_container; color: @primary;
+QLabel[role="letter"] { background: @sidebar; color: @primary;
     border-radius: 11px; font-size: @fs_tiny; font-weight: 700; }
-QLabel[role="section"] { font-size: @fs_tiny; font-weight: 700; }
-QFrame[role="rule"] { background: @outline_soft; border: none; }
+QLabel[role="section"] { font-size: @fs_heading; font-weight: 600; }
+QFrame[role="rule"] { background: @border_subtle; border: none; }
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="hint"] { color: @muted; font-size: @fs_small; }
-QFrame#notifyBox { background: #e6e9ff; border: 1px solid #d3d8fb; border-radius: 8px; }
-QLabel#notifyIcon { background: @primary_container; border-radius: 18px; }
+QLabel[role="hint"] { color: @text_secondary; font-size: @fs_small; }
+QFrame#notifyBox { background: @sidebar; border: 1px solid @border; border-radius: 8px; }
+QLabel#notifyIcon { background: @primary; border-radius: 18px; }
 QLabel#notifyCaption { font-size: @fs_tiny; font-weight: 700; color: @primary; }
 QLabel#notifyTime { background: @surface; border-radius: 6px; padding: 3px 10px;
     font-size: @fs_heading; font-weight: 700; }
-QLabel#notifyChip { border-radius: 4px; padding: 2px 8px; font-size: @fs_tiny;
-    font-weight: 600; background: #dbeafe; color: #1d4ed8; }
-QLabel#notifyChip[valid="false"] { background: #fee2e2; color: #b91c1c; }
-QLabel#notifyExplain { color: @muted; font-size: @fs_small; }
-QFrame#messageBox { background: @surface_low; border: 1px solid @outline_soft;
+QLabel#notifyExplain { color: @text_secondary; font-size: @fs_small; }
+QFrame#messageBox { background: @table_header; border: 1px solid @border_subtle;
     border-radius: 8px; }
-QFrame#messageCard { background: @surface; border: 1px solid @outline_soft;
+QFrame#messageCard { background: @surface; border: 1px solid @border_subtle;
     border-radius: 6px; }
 QLabel#messageHeading { font-size: @fs_body; font-weight: 700; }
-QLabel#messageDue { color: @error; font-family: @mono; font-size: @fs_mono;
+QLabel#messageDue { color: @danger; font-family: @mono; font-size: @fs_mono;
     font-weight: 700; }
-QLabel[role="channel"] { background: #dbeafe; color: #1d4ed8; border-radius: 8px;
-    padding: 3px 10px; font-size: @fs_tiny; font-weight: 600; }
-QDateTimeEdit { background: @surface_low; border: 1px solid @outline_soft;
-    border-radius: 6px; padding: 6px 10px; font-size: @fs_mono; color: @text; }
-QDateTimeEdit:focus { border-color: @primary; }
+QDateTimeEdit { background: @surface; border: 1px solid @border;
+    border-radius: 6px; padding: 0 10px; font-size: @fs_body; color: @ink; }
+QDateTimeEdit:hover { border-color: @text_placeholder; }
+QDateTimeEdit:focus { border-color: @accent; }
 QDateTimeEdit::drop-down { border: none; background: transparent; width: 24px; }
 """
 
@@ -78,7 +75,7 @@ class ReminderDialog(CardDialog):
         self.applied = None  # Text last filled from a template.
 
         # A. Reminder information.
-        grid = self._section("A", "THÔNG TIN LỊCH NHẮC")
+        grid = self._section("A", "Thông tin lịch nhắc")
         self.link = ComboBox()
         self.link.addItem("Không liên kết hồ sơ (lịch độc lập)", userData=None)
         for item in records:
@@ -98,7 +95,7 @@ class ReminderDialog(CardDialog):
         )
         self.deadline = deadline_input(None, initial)
         self.deadline.setDisplayFormat("dd/MM/yyyy HH:mm")
-        self.deadline.setMinimumHeight(34)
+        self.deadline.setMinimumHeight(CONTROL_HEIGHT)
         self._place(
             grid,
             2,
@@ -120,7 +117,7 @@ class ReminderDialog(CardDialog):
         self._notify_box()
 
         # B. Message content.
-        grid = self._section("B", "NỘI DUNG THÔNG BÁO")
+        grid = self._section("B", "Nội dung thông báo")
         self.template = ComboBox()
         self.template.addItems(
             [
@@ -145,7 +142,7 @@ class ReminderDialog(CardDialog):
         self._place(grid, 3, 0, "Nội dung nhắc *", self.title, span=2)
 
         # C. Message preview.
-        self._section("C", "XEM TRƯỚC THÔNG BÁO")
+        self._section("C", "Xem trước thông báo")
         self._message_box()
         self.enable_background = compact_checkbox(
             CheckBox("Bật nhắc nền sau khi lưu lịch")
@@ -156,7 +153,7 @@ class ReminderDialog(CardDialog):
 
         info = QHBoxLayout()
         info.setSpacing(6)
-        info.addWidget(icon_label(Icon.INFO, 14, None, COLORS["muted"]))
+        info.addWidget(icon_label(Icon.INFO, 14, None, COLORS["text_secondary"]))
         note = QLabel("Gửi theo mốc đã tính khi nhắc nền đang bật, trong 07:00–23:00")
         note.setProperty("role", "hint")
         info.addWidget(note, 1)
@@ -212,7 +209,7 @@ class ReminderDialog(CardDialog):
     @staticmethod
     def _place(grid, row, column, label, widget, *, span=1, hint=""):
         caption = QLabel(
-            label.replace(" *", f" <span style='color:{COLORS['error']}'>*</span>")
+            label.replace(" *", f" <span style='color:{COLORS['danger']}'>*</span>")
         )
         caption.setProperty("role", "field")
         grid.addWidget(caption, row, column, 1, span)
@@ -241,8 +238,7 @@ class ReminderDialog(CardDialog):
         caption.setObjectName("notifyCaption")
         self.notify_time = QLabel("—", box)
         self.notify_time.setObjectName("notifyTime")
-        self.notify_chip = QLabel(box)
-        self.notify_chip.setObjectName("notifyChip")
+        self.notify_chip = OutlineChip("", "neutral", box)
         line.addWidget(caption)
         line.addWidget(self.notify_time)
         line.addWidget(self.notify_chip)
@@ -266,7 +262,7 @@ class ReminderDialog(CardDialog):
         outer.setSpacing(8)
         top = QHBoxLayout()
         top.setSpacing(6)
-        top.addWidget(icon_label(Icon.VIEW, 14, box, COLORS["muted"]))
+        top.addWidget(icon_label(Icon.VIEW, 14, box, COLORS["text_secondary"]))
         caption = QLabel("Nội dung gửi qua Telegram và thông báo Windows", box)
         caption.setProperty("role", "hint")
         top.addWidget(caption, 1)
@@ -294,8 +290,7 @@ class ReminderDialog(CardDialog):
         channels.addWidget(label)
         channels.addStretch()
         for name in ("Telegram Bot", "Windows Toast"):
-            chip = QLabel(name, box)
-            chip.setProperty("role", "channel")
+            chip = OutlineChip(name, "neutral", box)
             channels.addWidget(chip)
         outer.addLayout(channels)
         self.body.addWidget(box)
@@ -385,7 +380,6 @@ class ReminderDialog(CardDialog):
         )
 
     def _chip(self, valid):
-        self.notify_chip.setText("Hợp lệ" if valid else "Chưa hợp lệ")
-        self.notify_chip.setProperty("valid", valid)
-        self.notify_chip.style().unpolish(self.notify_chip)
-        self.notify_chip.style().polish(self.notify_chip)
+        self.notify_chip.set(
+            "Hợp lệ" if valid else "Chưa hợp lệ", "success" if valid else "danger"
+        )

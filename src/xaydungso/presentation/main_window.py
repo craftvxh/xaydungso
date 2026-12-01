@@ -4,17 +4,24 @@ import logging
 
 from PyQt6.QtGui import QColor, QCursor, QIcon
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
-from qfluentwidgets import FluentWindow, NavigationItemPosition
+from qfluentwidgets import FluentWindow, NavigationItemPosition, qrouter
 
 from xaydungso.core.config import AppSettings
+from xaydungso.presentation.calculator_page import CalculatorPage
 from xaydungso.presentation.coordinates_page import CoordinatesPage
 from xaydungso.presentation.dashboard import DashboardPage
 from xaydungso.presentation.icons import LOGO, Icon
 from xaydungso.presentation.pages import RecordsPage, RemindersPage
 from xaydungso.presentation.settings import SettingsPage
-from xaydungso.presentation.shell import nav_badge, set_badge, style_shell
+from xaydungso.presentation.shell import (
+    SolidNavItem,
+    nav_badge,
+    set_badge,
+    style_shell,
+)
 from xaydungso.presentation.tasks import TaskRunner
 from xaydungso.presentation.templates_page import TemplatesPage
+from xaydungso.presentation.theme import COLORS
 from xaydungso.presentation.tray import AppTray
 
 logger = logging.getLogger(__name__)
@@ -22,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 class MainWindow(FluentWindow):
     def _normalBackgroundColor(self):
-        return QColor("#ffffff")
+        return QColor(COLORS["surface"])
 
     def __init__(
         self,
@@ -42,7 +49,7 @@ class MainWindow(FluentWindow):
     ):
         super().__init__()
         self.setMicaEffectEnabled(False)
-        self.setCustomBackgroundColor("#ffffff", "#ffffff")
+        self.setCustomBackgroundColor(COLORS["surface"], COLORS["surface"])
         self.setWindowTitle(settings.window_title)
         self.setWindowIcon(QIcon(str(LOGO)))
         style_shell(self, settings.window_title)
@@ -64,9 +71,9 @@ class MainWindow(FluentWindow):
         self.coordinates_page = None
         if maps is not None:
             self.coordinates_page = CoordinatesPage(maps, extraction, self)
-            self.addSubInterface(
-                self.coordinates_page, Icon.LAYOUT, "Trích xuất tọa độ"
-            )
+            self.addSubInterface(self.coordinates_page, Icon.SCAN, "Trích xuất tọa độ")
+        self.calculator_page = CalculatorPage(self)
+        self.addSubInterface(self.calculator_page, Icon.CALCULATOR, "Tính toán")
         if user_settings is not None:
             self.settings_page = SettingsPage(
                 user_settings,
@@ -117,6 +124,24 @@ class MainWindow(FluentWindow):
             self.tray = AppTray(self, self.quit_app)
             self.tray.show()
             QApplication.instance().setQuitOnLastWindowClosed(False)
+
+    def addSubInterface(
+        self, interface, icon, text, position=NavigationItemPosition.TOP, **_
+    ):
+        """As FluentWindow's, with the design's own navigation item."""
+        interface.setProperty("isStackedTransparent", False)
+        self.stackedWidget.addWidget(interface)
+        key = interface.objectName()
+        item = SolidNavItem(icon, text, self.navigationInterface)
+        self.navigationInterface.addWidget(
+            key, item, lambda: self.switchTo(interface), position, text
+        )
+        if self.stackedWidget.count() == 1:
+            self.stackedWidget.currentChanged.connect(self._onCurrentInterfaceChanged)
+            self.navigationInterface.setCurrentItem(key)
+            qrouter.setDefaultRouteKey(self.stackedWidget, key)
+        self._updateStackedBackground()
+        return item
 
     def center_on_screen(self):
         """Open centred on the screen under the mouse (work area, no taskbar)."""

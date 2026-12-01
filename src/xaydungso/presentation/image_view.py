@@ -1,11 +1,13 @@
 """Zoomable image with drag and drop, area selection and cell highlighting."""
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import QFrame, QGraphicsScene, QGraphicsView
 
+from xaydungso.presentation.icons import Icon, colored_icon
 from xaydungso.presentation.theme import COLORS, ui_font
 
+EMPTY_TITLE = "Chưa có ảnh tọa độ"
 EMPTY = "Kéo thả ảnh vào đây, dán bằng Ctrl+V\nhoặc nhấn “Chọn ảnh”"
 
 
@@ -27,7 +29,7 @@ class ImageView(QGraphicsView):
         super().__init__(parent)
         self.setScene(QGraphicsScene(self))
         self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setBackgroundBrush(QBrush(QColor(COLORS["surface_low"])))
+        self.setBackgroundBrush(QBrush(QColor(COLORS["table_header"])))
         self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setAcceptDrops(True)
@@ -97,7 +99,7 @@ class ImageView(QGraphicsView):
     def drawForeground(self, painter, rect):
         for shape, color, dashed in (
             (self.area, COLORS["primary"], True),
-            (self.mark, "#b45309", False),
+            (self.mark, COLORS["accent"], False),
         ):
             if shape is None:
                 continue
@@ -113,10 +115,26 @@ class ImageView(QGraphicsView):
         super().paintEvent(event)
         if self.pixmap is None:
             painter = QPainter(self.viewport())
-            painter.setPen(QColor(COLORS["muted"]))
-            painter.setFont(ui_font())
+            area = self.viewport().rect()
+            size = 40
+            icon = colored_icon(Icon.SCAN, COLORS["text_placeholder"])
+            icon.paint(
+                painter,
+                (area.width() - size) // 2,
+                area.height() // 2 - size - 24,
+                size,
+                size,
+            )
+            painter.setPen(QColor(COLORS["ink"]))
+            painter.setFont(ui_font(weight=QFont.Weight.DemiBold))
+            top = area.height() // 2 - 16
             painter.drawText(
-                self.viewport().rect(), Qt.AlignmentFlag.AlignCenter, EMPTY
+                area.adjusted(0, top, 0, 0), Qt.AlignmentFlag.AlignHCenter, EMPTY_TITLE
+            )
+            painter.setPen(QColor(COLORS["text_secondary"]))
+            painter.setFont(ui_font("fs_small"))
+            painter.drawText(
+                area.adjusted(0, top + 24, 0, 0), Qt.AlignmentFlag.AlignHCenter, EMPTY
             )
             painter.end()
 

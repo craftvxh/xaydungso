@@ -22,11 +22,17 @@ from qfluentwidgets import (
     TableWidget,
     ToolButton,
     TransparentPushButton,
-    setCustomStyleSheet,
 )
 
 from xaydungso.application.ports import NotificationError
 from xaydungso.domain.records import RecordStatus, ValidationError
+from xaydungso.presentation.components import (
+    EmptyState,
+    PageHeader,
+    cell_holder,
+    icon_label,
+    minimal_table,
+)
 from xaydungso.presentation.confirm import ConfirmBox
 from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.motion import slide_in_width, unroll_height
@@ -38,17 +44,15 @@ from xaydungso.presentation.record_widgets import (
     StatusFilter,
     check_click,
     compact_checkbox,
-    compact_checks,
     deadline_info,
-    icon_label,
     status_badge,
 )
 from xaydungso.presentation.reminders_page import RemindersPage  # noqa: F401
 from xaydungso.presentation.theme import (
     COLORS,
-    accent_button,
     mono_font,
-    qss,
+    style_button,
+    style_controls,
     styled,
 )
 
@@ -99,7 +103,7 @@ class RecordsPage(Page):
     # sideways, as in the design, and every column can be resized by dragging.
     COLUMNS = (
         ("check", "", 40),
-        ("record_code", "MÃ HỒ SƠ", 92),
+        ("record_code", "MÃ HỒ SƠ", 110),
         ("applicant_name", "HỌ VÀ TÊN", 150),
         ("phone", "SỐ ĐIỆN THOẠI", 112),
         ("address", "ĐỊA CHỈ", 170),
@@ -129,51 +133,41 @@ class RecordsPage(Page):
         self.page = 0
         self.focus_id = None
         self.editor = None
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         styled(
             self,
             """
-            QWidget#records { background: @page; }
-            QLabel { background: transparent; color: @text; font-size: @fs_body; }
-            QLabel#pageTitle { font-size: @fs_page; font-weight: 700; }
-            QLabel#pageIcon { background: @primary_container; border-radius: 4px; }
+            QWidget#records { background: @bg; }
+            QLabel { background: transparent; color: @ink; font-size: @fs_body; }
             QFrame#recordsToolbar, QFrame#tableCard { background: @surface;
-                border: 1px solid @outline_soft; border-radius: 8px; }
-            QFrame#recordsCount { background: @surface_container;
-                border: 1px solid @outline_soft; border-radius: 8px; }
-            QLabel#countNumber { font-size: @fs_small; font-weight: 700; }
-            QLabel#countUnit, QLabel#tableFooterText { color: @muted; font-size: @fs_small; }
-            QFrame#tableFooter { background: @surface_low; border: none;
-                border-top: 1px solid @outline_soft; border-bottom-left-radius: 8px;
+                border: 1px solid @border; border-radius: 8px; }
+            QFrame#recordsCount { background: @sidebar;
+                border: 1px solid @border_subtle; border-radius: 8px; }
+            QLabel#countNumber { font-size: @fs_small; font-weight: 600; }
+            QLabel#countUnit, QLabel#tableFooterText { color: @text_secondary; font-size: @fs_small; }
+            QFrame#tableFooter { background: @table_header; border: none;
+                border-top: 1px solid @border_subtle; border-bottom-left-radius: 8px;
                 border-bottom-right-radius: 8px; }
-            QFrame#bulkBar { background: @surface_container; border: none;
-                border-bottom: 1px solid @outline_soft; border-top-left-radius: 8px;
+            QFrame#bulkBar { background: @selected; border: none;
+                border-bottom: 1px solid @border_subtle; border-top-left-radius: 8px;
                 border-top-right-radius: 8px; }
             QLabel#bulkText { font-size: @fs_body; font-weight: 600; }
             """,
         )
-        self.layout.setContentsMargins(16, 12, 16, 12)
+        self.layout.setContentsMargins(16, 4, 16, 6)
         self.layout.setSpacing(10)
         self.title_label.hide()
-        page_icon = icon_label(Icon.FOLDER, 16, self, COLORS["on_primary"])
-        page_icon.setObjectName("pageIcon")
-        page_icon.setFixedSize(28, 28)
-        page_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        page_title = QLabel("Quản lý hồ sơ", self)
-        page_title.setObjectName("pageTitle")
-        self.header.insertWidget(0, page_icon)
-        self.header.insertWidget(1, page_title)
-        self.header.insertSpacing(1, 4)
-        self.open_button = TransparentPushButton(Icon.FOLDER, "Mở sổ Excel", self)
-        self.refresh_button = TransparentPushButton(Icon.SYNC, "Tải lại", self)
+        page_header = PageHeader("Quản lý hồ sơ", Icon.FOLDER, "", self)
+        self.header.insertWidget(0, page_header, 1)
+        self.open_button = PushButton(Icon.DOCUMENT, "Mở sổ Excel", self)
+        self.refresh_button = PushButton(Icon.SYNC, "Tải lại", self)
         self.add_button = PrimaryPushButton(Icon.ADD, "Thêm hồ sơ", self)
-        accent_button(self.add_button)
-        for button in (self.open_button, self.refresh_button, self.add_button):
-            self.header.addWidget(button)
+        page_header.add_actions(self.open_button, self.refresh_button, self.add_button)
 
         toolbar = QFrame(self)
         toolbar.setObjectName("recordsToolbar")
         bar = QHBoxLayout(toolbar)
-        bar.setContentsMargins(12, 8, 12, 8)
+        bar.setContentsMargins(12, 5, 12, 5)
         bar.setSpacing(12)
         self.search = SearchLineEdit(toolbar)
         self.search.setPlaceholderText("Tìm mã hồ sơ, họ tên, số điện thoại...")
@@ -227,6 +221,7 @@ class RecordsPage(Page):
         )
         self.bulk_delete_button.setToolTip("Xóa vĩnh viễn các hồ sơ đã chọn")
         self.bulk_clear_button = TransparentPushButton("Bỏ chọn", self.bulk_bar)
+        style_button(self.bulk_delete_button, "soft")
         bulk.addWidget(self.bulk_text)
         bulk.addStretch()
         for button in (
@@ -242,14 +237,8 @@ class RecordsPage(Page):
             [title for _, title, _ in self.COLUMNS], add=False
         )
         self.records_table.setParent(card)
-        self.records_table.setBorderVisible(False)
-        self.records_table.setAlternatingRowColors(False)
-        compact_checks(self.records_table)
-        self.records_table.setWordWrap(False)
+        minimal_table(self.records_table)
         header = self.records_table.horizontalHeader()
-        header.setDefaultAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         header.setStretchLastSection(False)
@@ -265,25 +254,14 @@ class RecordsPage(Page):
         self.check_all.setTristate(True)
         self.check_all.setFixedSize(22, 22)
         self.check_all.setToolTip("Chọn / bỏ chọn tất cả hồ sơ trên trang")
-        self.records_table.verticalHeader().setDefaultSectionSize(36)
-        table_sheet = qss(
-            # Soft column borders in the body and matching header dividers.
-            "QTableView { gridline-color: @outline_soft; }"
-            " QHeaderView::section { background-color: @surface_low; color: @muted;"
-            " font-family: @font; font-size: @fs_tiny; font-weight: 600; border: none;"
-            " border-right: 1px solid @outline_soft;"
-            # Fluent's 16px item padding + Qt's ~3px text margin = TEXT_INSET.
-            " border-bottom: 1px solid @outline_soft; padding-left: 19px;"
-            " padding-right: 8px; }"
-        )
-        self.records_table.setShowGrid(True)
-        self.records_table.setGridStyle(Qt.PenStyle.SolidLine)
-        setCustomStyleSheet(self.records_table, table_sheet, table_sheet)
+        # Shown instead of the rows when there is nothing to list.
+        self.empty = EmptyState(card)
         card_layout.addWidget(self.records_table, 1)
+        card_layout.addWidget(self.empty, 1)
         footer = QFrame(card)
         footer.setObjectName("tableFooter")
         footer_layout = QHBoxLayout(footer)
-        footer_layout.setContentsMargins(12, 7, 12, 7)
+        footer_layout.setContentsMargins(12, 3, 12, 3)
         self.footer_text = QLabel(footer)
         self.footer_text.setObjectName("tableFooterText")
         footer_layout.addWidget(self.footer_text)
@@ -294,16 +272,17 @@ class RecordsPage(Page):
         workspace.addWidget(card, 1)
         self.detail = RecordDetail(self)
         self.edit_button = PrimaryPushButton(Icon.EDIT, "Sửa hồ sơ", self.detail)
-        accent_button(self.edit_button)
         self.remind_button = ToolButton(Icon.RINGER, self.detail)
         self.remind_button.setToolTip("Tạo lịch nhắc cho hồ sơ này")
         self.delete_button = PushButton(Icon.DELETE, "Xóa hồ sơ", self.detail)
         self.detail.add_action(self.edit_button, 1)
         self.detail.add_action(self.remind_button)
-        self.detail.add_action(self.delete_button)
+        style_button(self.delete_button, "soft")
+        self.detail.add_danger(self.delete_button)
         workspace.addWidget(self.detail)
         self.layout.addLayout(workspace, 1)
         self.layout.addWidget(self.feedback)
+        style_controls(self)
 
         self.debounce = QTimer(self)
         self.debounce.setSingleShot(True)
@@ -519,9 +498,9 @@ class RecordsPage(Page):
         table.blockSignals(True)
         table.clearSelection()
         table.setRowCount(len(records))
-        mono = mono_font(weight=QFont.Weight.Bold)
+        mono = mono_font(weight=QFont.Weight.DemiBold)
         dates = mono_font()
-        overdue_font = mono_font(weight=QFont.Weight.Bold)
+        overdue_font = mono_font(weight=QFont.Weight.DemiBold)
         for index, record in enumerate(records):
             data = record.data
             deadline, hint, overdue = deadline_info(data)
@@ -543,7 +522,7 @@ class RecordsPage(Page):
                     item.setForeground(QColor(COLORS["primary"]))
                 elif key == "deadline" and overdue:
                     item.setFont(overdue_font)
-                    item.setForeground(QColor(COLORS["error"]))
+                    item.setForeground(QColor(COLORS["danger"]))
                 elif key in self.DATE_KEYS:
                     item.setFont(dates)
                 table.setItem(index, self.COLUMN[key], item)
@@ -552,19 +531,13 @@ class RecordsPage(Page):
             status_item = QTableWidgetItem()
             status_item.setToolTip(data.status.value)
             table.setItem(index, self.COLUMN["status"], status_item)
-            cell = styled(QWidget(), "QWidget { background: transparent; }")
-            box = QHBoxLayout(cell)
-            box.setContentsMargins(19, 0, 8, 0)  # Same inset as the header text.
-            box.addWidget(
-                status_badge(data.status, cell), 0, Qt.AlignmentFlag.AlignVCenter
-            )
-            box.addStretch()
+            cell = cell_holder(status_badge(data.status))
             table.setCellWidget(index, self.COLUMN["status"], cell)
             if record.id == keep:
                 table.selectRow(index)
         table.blockSignals(False)
         total = len(self.all_records)
-        bold_text = f"<b style='color:{COLORS['text']}'>%s</b>"
+        bold_text = f"<b style='color:{COLORS['ink']}'>%s</b>"
         span = f"{start + 1} - {start + len(records)}" if records else "0"
         self.count.setText(str(len(matching)))
         self.footer_text.setText(
@@ -573,6 +546,24 @@ class RecordsPage(Page):
         )
         self.pager.set(self.page, pages)
         self._update_checks()
+        # Loading for the first time also has no rows: only an answer says "empty".
+        table.setVisible(bool(records))
+        if records:
+            self.empty.clear()
+        elif total or self.search.text():
+            self.empty.show_state(
+                Icon.VIEW,
+                "",
+                "Không tìm thấy hồ sơ phù hợp",
+                "Thử từ khóa khác hoặc đổi bộ lọc trạng thái.",
+            )
+        else:
+            self.empty.show_state(
+                Icon.FOLDER,
+                "",
+                "Chưa có hồ sơ",
+                "Chọn Thêm hồ sơ để bắt đầu.",
+            )
         if not total:
             self.feedback.setText(
                 "Chưa có hồ sơ phù hợp. Chọn Thêm hồ sơ để bắt đầu."

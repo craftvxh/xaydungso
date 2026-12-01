@@ -7,7 +7,23 @@ from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QObject, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPalette
 from PyQt6.QtWidgets import QApplication, QWidget
-from qfluentwidgets import Theme, qconfig, setCustomStyleSheet, setTheme, setThemeColor
+from qfluentwidgets import (
+    ComboBox,
+    LineEdit,
+    PlainTextEdit,
+    PrimaryPushButton,
+    PushButton,
+    ScrollBar,
+    TextEdit,
+    Theme,
+    ToolButton,
+    TransparentPushButton,
+    TransparentToolButton,
+    qconfig,
+    setCustomStyleSheet,
+    setTheme,
+    setThemeColor,
+)
 
 
 def white_palette() -> QPalette:
@@ -40,30 +56,57 @@ def white_palette() -> QPalette:
     return palette
 
 
-# Light accent tokens from the approved records-page mockup. The base surface
+# "Architect Sand" palette (stone and sand, brick accent). The base surface
 # stays white with near-black text; tints only mark headers, panes and badges.
 COLORS = {
-    "primary": "#1d2b3e",
-    "primary_container": "#334155",
+    "primary": "#44403c",
+    "primary_hover": "#57534e",
+    "primary_pressed": "#292524",
     "on_primary": "#ffffff",
+    "accent": "#b45309",
+    "accent_hover": "#92400e",
+    "bg": "#faf8f5",
+    "sidebar": "#f0ebe3",
     "surface": "#ffffff",
-    "surface_low": "#f2f3ff",
-    "surface_container": "#eaedff",
-    "surface_highest": "#dae2fd",
-    "outline": "#c5c6cd",
-    "outline_soft": "#e4e5eb",
-    "page": "#faf8ff",
-    "surface_faint": "#f7f8ff",
-    "secondary": "#505f76",
-    "secondary_container": "#d0e1fb",
-    "text": "#131b2e",
-    "muted": "#44474c",
-    "error": "#b91c1c",
-    "pending_bg": "#fef3c7",
-    "pending_fg": "#b45309",
-    "done_bg": "#dcfce7",
-    "done_fg": "#15803d",
+    "ink": "#292524",
+    "text_secondary": "#57534e",
+    "text_muted": "#78716c",
+    "text_placeholder": "#a8a29e",
+    "border": "#d6cec3",
+    "border_subtle": "#e7e1d8",
+    "table_header": "#f7f3ed",
+    "hover": "#e7e1d8",
+    "selected": "#e3dace",
+    "disabled_bg": "#e7e5e4",
+    "disabled_text": "#78716c",
+    "success": "#15803d",
+    "success_surface": "#dcfce7",
+    "warning": "#b45309",
+    "warning_surface": "#fef3c7",
+    "danger": "#b91c1c",
+    "danger_hover": "#991b1b",
+    "danger_pressed": "#7f1d1d",
+    "danger_surface": "#fee2e2",
+    "info": "#2563eb",
+    "info_surface": "#dbeafe",
+    "close_hover": "#ba1a1a",
+    "close_pressed": "#93000a",
 }
+# Meaning -> (foreground, tinted background) token names.
+TONES = {
+    "": ("primary", "sidebar"),
+    "neutral": ("text_secondary", "sidebar"),
+    "success": ("success", "success_surface"),
+    "warning": ("warning", "warning_surface"),
+    "danger": ("danger", "danger_surface"),
+    "info": ("info", "info_surface"),
+}
+# Logical pixels.
+CONTROL_HEIGHT = 36
+ROW_HEIGHT, HEADER_HEIGHT = 36, 38
+PAGE_MARGINS = (16, 12, 16, 12)
+PANEL_GAP = 10
+SPLITTER_WIDTH = 6
 
 # Typography: change the families here to restyle the whole app. One type
 # scale (px) for every page and dialog; QSS uses the @fs_* / @font / @mono
@@ -73,7 +116,7 @@ MONO_FAMILIES = ["Consolas", "Courier New"]
 TYPE = {
     "fs_page": "22px",  # Page titles.
     "fs_heading": "16px",  # Dialog, panel and section titles.
-    "fs_stat": "24px",  # Big numbers on metric cards.
+    "fs_stat": "28px",  # Big numbers on metric cards.
     "fs_body": "13px",  # Labels, table cells, buttons, inputs.
     "fs_small": "12px",  # Muted notes, captions, footers.
     "fs_tiny": "11px",  # Chips, badges, uppercase group labels.
@@ -144,19 +187,110 @@ def set_mono(widget):
     return widget
 
 
-def accent_button(button):
-    """Dark slate primary action (mockup primary) instead of forced white."""
-    sheet = qss(
-        "PrimaryPushButton { background-color: @primary_container; color: @on_primary;"
-        " border: 1px solid @primary_container; border-radius: 6px; }"
-        " PrimaryPushButton:hover { background-color: @primary;"
-        " border-color: @primary; }"
-        " PrimaryPushButton:pressed { background-color: @primary; }"
-        " PrimaryPushButton:disabled { background-color: @outline; }"
+BUTTONS = {
+    # variant: normal, hover, pressed (background), text, border
+    "primary": ("primary", "primary_hover", "primary_pressed", "on_primary", ""),
+    "secondary": ("surface", "table_header", "hover", "ink", "border"),
+    "tertiary": ("", "hover", "selected", "ink", ""),
+    "accent": ("accent", "accent_hover", "accent_hover", "on_primary", ""),
+    "danger": ("danger", "danger_hover", "danger_pressed", "on_primary", ""),
+    "soft": ("danger_surface", "danger_surface", "danger_surface", "danger", ""),
+}
+
+
+def button_sheet(kind, variant):
+    """QSS of one variant for a Fluent button class (same selector as Fluent's)."""
+
+    def colour(token):
+        return COLORS[token] if token else "transparent"
+
+    normal, hover, pressed, text, border = BUTTONS[variant]
+    disabled = "transparent" if variant == "tertiary" else COLORS["disabled_bg"]
+    hover_border = COLORS["danger"] if variant == "soft" else colour(border or hover)
+    return qss(
+        f"{kind} {{ background: {colour(normal)}; color: {colour(text)};"
+        f" border: 1px solid {colour(border or normal)}; border-radius: 6px; }}"
+        f" {kind}:hover {{ background: {colour(hover)}; color: {colour(text)};"
+        f" border: 1px solid {hover_border}; }}"
+        f" {kind}:focus {{ border: 1px solid @accent; }}"
+        f" {kind}:pressed {{ background: {colour(pressed)}; color: {colour(text)};"
+        f" border: 1px solid {colour(border or pressed)}; }}"
+        f" {kind}:disabled {{ background: {disabled}; color: @disabled_text;"
+        f" border: 1px solid {disabled}; }}"
     )
+
+
+def style_button(button, variant, *, compact=False):
+    """Give a Fluent button one of the design variants; compact: inside a table."""
     button.setProperty("xdsStyled", True)
+    button.setProperty("variant", variant)
+    sheet = button_sheet(type(button).__name__, variant)
     setCustomStyleSheet(button, sheet, sheet)
+    if compact:
+        button.setFixedHeight(28)
+    else:
+        button.setMinimumHeight(CONTROL_HEIGHT)
     return button
+
+
+def input_sheet(kind):
+    return qss(
+        f"{kind} {{ background: @surface; color: @ink; border: 1px solid @border;"
+        " border-radius: 6px; placeholder-text-color: @text_placeholder;"
+        " selection-background-color: @selected; selection-color: @ink; }"
+        f" {kind}:hover {{ background: @surface; border: 1px solid @text_placeholder; }}"
+        f' {kind}[readOnly="true"] {{ background: @table_header; color: @text_secondary; }}'
+        f" {kind}:focus {{ background: @surface; border: 1px solid @accent; }}"
+        f" {kind}:disabled {{ background: @disabled_bg; color: @disabled_text;"
+        " border: 1px solid @border_subtle; }"
+        f' {kind}[wrong="true"], {kind}[wrong="true"]:hover,'
+        f' {kind}[wrong="true"]:focus {{ border: 1px solid @danger; }}'
+    )
+
+
+def style_controls(root):
+    """Give every Fluent button and input under a page or dialog its design style.
+
+    Buttons that already have a variant (danger, soft, compact…) keep it.
+    """
+    kinds = ((PrimaryPushButton, "primary"), (TransparentPushButton, "tertiary"))
+    for button in root.findChildren(PushButton):
+        if not button.property("variant"):
+            kind = next((v for k, v in kinds if isinstance(button, k)), "secondary")
+            style_button(button, kind)
+    for button in root.findChildren(ToolButton):
+        if type(button) in (ToolButton, TransparentToolButton):
+            transparent = type(button) is TransparentToolButton
+            if not button.property("variant"):
+                style_button(button, "tertiary" if transparent else "secondary")
+    for kind in (LineEdit, ComboBox, TextEdit, PlainTextEdit):
+        for edit in root.findChildren(kind):
+            sheet = input_sheet(type(edit).__name__)
+            setCustomStyleSheet(edit, sheet, sheet)
+            if kind is LineEdit:
+                edit.setFixedHeight(CONTROL_HEIGHT)
+            elif kind is ComboBox:
+                edit.setMinimumHeight(CONTROL_HEIGHT)
+    for bar in root.findChildren(ScrollBar):
+        bar.setHandleColor(QColor(COLORS["text_placeholder"]), QColor(COLORS["border"]))
+    return root
+
+
+def refresh_style(widget, **properties):
+    """Set dynamic properties and re-evaluate the QSS that depends on them."""
+    for name, value in properties.items():
+        widget.setProperty(name, value)
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
+    return widget
+
+
+SPLITTER = """
+QSplitter { background: transparent; }
+QSplitter::handle { background: transparent; border-radius: 3px; }
+QSplitter::handle:hover { background: @border; }
+QSplitter::handle:pressed { background: @accent; }
+"""
 
 
 class WhiteTheme(QObject):
@@ -219,12 +353,17 @@ def configure_theme(app: QApplication) -> None:
     app.setStyle("Fusion")
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     setTheme(Theme.LIGHT, save=False)
-    # Navy primary from the design: nav indicator, focus and checked accents.
-    setThemeColor(QColor(COLORS["primary"]), save=False)
+    # Brick accent: nav indicator, input focus and progress.
+    setThemeColor(QColor(COLORS["accent"]), save=False)
     qconfig.set(qconfig.fontFamilies, FONT_FAMILIES, save=False)
     app.setPalette(white_palette())
     app.setStyleSheet(
-        "QWidget { background-color: #ffffff; color: #000000; } QToolTip { background-color: #ffffff; color: #000000; border: 1px solid #000000; }"
+        "QWidget { background-color: #ffffff; color: #000000; }"
+        + qss(
+            " QToolTip { background-color: @surface; color: @ink; font-family: @font;"
+            " font-size: @fs_small; border: 1px solid @border; border-radius: 6px;"
+            " padding: 4px 8px; }"
+        )
     )
     app.white_theme = WhiteTheme(app)
     app.installEventFilter(app.white_theme)

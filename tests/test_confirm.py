@@ -15,7 +15,7 @@ def test_confirm_box_uses_dark_veil_and_danger_button():
         box = ConfirmBox('Xóa?', 'Không thể hoàn tác.', parent,
                          yes='Xóa vĩnh viễn', no='Giữ lại')
         sheet = box.windowMask.styleSheet().replace(' ', '')
-        assert 'rgba(15,23,42' in sheet, sheet  # Slate veil, not white.
+        assert 'rgba(41,37,36' in sheet, sheet  # Ink veil, not white.
         assert box.property('xdsStyled')  # Not repainted white by the theme.
         assert box.yesButton.text() == 'Xóa vĩnh viễn'
         assert box.cancelButton.text() == 'Giữ lại'

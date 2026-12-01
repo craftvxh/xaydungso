@@ -17,7 +17,7 @@ class MapDialog(CardDialog):
             "Sửa bản đồ" if item else "Thêm bản đồ",
             Icon.EDIT if item else Icon.ADD,
             subtitle="Ứng dụng chỉ lưu đường dẫn, không sao chép file DWG",
-            size=(640, 340),
+            size=(640, 390),
             sheet='QLabel[role="field"] { font-weight: 600; }',
             parent=parent,
         )
@@ -25,7 +25,6 @@ class MapDialog(CardDialog):
         row = QHBoxLayout()
         row.setSpacing(8)
         self.path = LineEdit(self)
-        self.path.setMinimumHeight(34)
         self.path.setPlaceholderText(r"VD: D:\BanDo\To_ban_do_12.dwg")
         self.browse_button = PushButton(Icon.FOLDER, "Chọn file", self)
         row.addWidget(self.path, 1)
@@ -33,7 +32,6 @@ class MapDialog(CardDialog):
         self.body.addLayout(row)
         self.body.addWidget(self._field("Tên bản đồ"))
         self.name = LineEdit(self)
-        self.name.setMinimumHeight(34)
         self.name.setPlaceholderText("Mặc định lấy theo tên file")
         self.body.addWidget(self.name)
         self.body.addStretch()
@@ -48,7 +46,7 @@ class MapDialog(CardDialog):
 
     @staticmethod
     def _field(text):
-        label = QLabel(f"{text} <span style='color:{COLORS['error']}'>*</span>")
+        label = QLabel(f"{text} <span style='color:{COLORS['danger']}'>*</span>")
         label.setProperty("role", "field")
         return label
 

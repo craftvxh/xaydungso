@@ -17,16 +17,21 @@ from qfluentwidgets import (
     TableWidget,
     TransparentPushButton,
     TransparentToolButton,
-    setCustomStyleSheet,
 )
 
 from xaydungso.application.ports import CadError
 from xaydungso.domain.maps import MapStatus
 from xaydungso.domain.records import ValidationError
+from xaydungso.presentation.components import (
+    EmptyState,
+    OutlineChip,
+    cell_holder,
+    minimal_table,
+)
 from xaydungso.presentation.confirm import ConfirmBox
 from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.map_dialog import MapDialog
-from xaydungso.presentation.theme import accent_button, qss, styled
+from xaydungso.presentation.theme import style_button, styled
 
 HEADERS = ("TÊN BẢN ĐỒ", "ĐƯỜNG DẪN", "TRẠNG THÁI FILE", "MẶC ĐỊNH", "THAO TÁC")
 NAME, PATH, STATUS, DEFAULT, ACTIONS = range(5)
@@ -34,39 +39,16 @@ WIDTHS = {NAME: 200, STATUS: 190, DEFAULT: 140, ACTIONS: 190}
 FAILED = "Không thực hiện được. Hãy thử lại."
 
 SHEET = """
-QLabel { background: transparent; color: @text; font-size: @fs_body; }
-QFrame#mapsCard { background: @surface; border: 1px solid @outline_soft;
+QLabel { background: transparent; color: @ink; font-size: @fs_body; }
+QFrame#mapsCard { background: @surface; border: 1px solid @border;
     border-radius: 8px; }
-QLabel#mapsEmpty { color: @muted; padding: 24px; }
-QLabel#mapsCount { color: @muted; font-size: @fs_small; }
+QLabel#mapsCount { color: @text_secondary; font-size: @fs_small; }
 """
-BADGE = {
-    MapStatus.AVAILABLE: ("✓", "@done_bg", "@done_fg"),
-    MapStatus.MISSING: ("●", "#fee2e2", "@error"),
-    MapStatus.DENIED: ("●", "@pending_bg", "@pending_fg"),
+STATUS_TONES = {
+    MapStatus.AVAILABLE: "success",
+    MapStatus.MISSING: "danger",
+    MapStatus.DENIED: "warning",
 }
-
-
-def _cell(*widgets):
-    """Transparent table cell with widgets in a row, vertically centred."""
-    holder = QWidget()
-    holder.setObjectName("cellHolder")
-    styled(holder, "QWidget#cellHolder { background: transparent; }")
-    box = QHBoxLayout(holder)
-    box.setContentsMargins(12, 0, 8, 0)
-    box.setSpacing(2)
-    for widget in widgets:
-        box.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
-    box.addStretch()
-    return holder
-
-
-def _pill(text, background, color):
-    return styled(
-        QLabel(text),
-        f"QLabel {{ background: {background}; color: {color}; border-radius: 4px;"
-        " padding: 2px 8px; font-size: @fs_tiny; font-weight: 500; }",
-    )
 
 
 class MapsTab(QWidget):
@@ -93,7 +75,6 @@ class MapsTab(QWidget):
         self.count.setObjectName("mapsCount")
         self.refresh_button = TransparentPushButton(Icon.SYNC, "Tải lại", self)
         self.add_button = PrimaryPushButton(Icon.ADD, "Thêm bản đồ", self)
-        accent_button(self.add_button)
         bar.addWidget(self.search, 1)
         bar.addWidget(self.count)
         bar.addStretch()
@@ -106,9 +87,7 @@ class MapsTab(QWidget):
         box = QVBoxLayout(card)
         box.setContentsMargins(1, 1, 1, 1)
         self.table = self._table(card)
-        self.empty = QLabel(card)
-        self.empty.setObjectName("mapsEmpty")
-        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty = EmptyState(card)
         box.addWidget(self.table, 1)
         box.addWidget(self.empty, 1)
         layout.addWidget(card, 1)
@@ -129,27 +108,13 @@ class MapsTab(QWidget):
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        table.setWordWrap(False)
         table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
-        table.setAlternatingRowColors(False)
-        table.verticalHeader().hide()
-        table.verticalHeader().setDefaultSectionSize(44)
+        minimal_table(table)
         header = table.horizontalHeader()
-        header.setDefaultAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
         for column, width in WIDTHS.items():
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             header.resizeSection(column, width)
         header.setSectionResizeMode(PATH, QHeaderView.ResizeMode.Stretch)
-        sheet = qss(
-            "QTableView { gridline-color: @outline_soft; }"
-            " QHeaderView::section { background-color: @surface_low; color: @muted;"
-            " font-family: @font; font-size: @fs_tiny; font-weight: 600; border: none;"
-            " border-bottom: 1px solid @outline_soft; padding-left: 19px;"
-            " padding-right: 8px; }"
-        )
-        setCustomStyleSheet(table, sheet, sheet)
         return table
 
     # Data -----------------------------------------------------------------------
@@ -181,12 +146,22 @@ class MapsTab(QWidget):
                 self.table.selectRow(row)
         self.count.setText(f"{len(self.items)} bản đồ")
         self.table.setVisible(bool(self.shown))
-        self.empty.setVisible(not self.shown)
-        self.empty.setText(
-            "Không có bản đồ phù hợp."
-            if self.items
-            else "Chưa có bản đồ. Nhấn “Thêm bản đồ” để chọn file DWG."
-        )
+        if self.shown:
+            self.empty.clear()
+        elif self.items:
+            self.empty.show_state(
+                Icon.VIEW,
+                "",
+                "Không có bản đồ phù hợp.",
+                "Thử tên hoặc đường dẫn khác.",
+            )
+        else:
+            self.empty.show_state(
+                Icon.LAYOUT,
+                "",
+                "Chưa có bản đồ",
+                "Nhấn “Thêm bản đồ” để chọn file DWG.",
+            )
         self._enable()
 
     def selected_id(self):
@@ -202,16 +177,16 @@ class MapsTab(QWidget):
             self.table.setItem(row, column, cell)
         for column in (STATUS, DEFAULT, ACTIONS):
             self.table.setItem(row, column, QTableWidgetItem())
-        mark, background, color = BADGE[item.status]
-        status = _pill(f"{mark} {item.status.value}", background, color)
-        self.table.setCellWidget(row, STATUS, _cell(status))
+        status = OutlineChip(item.status.value, STATUS_TONES[item.status])
+        self.table.setCellWidget(row, STATUS, cell_holder(status))
         if item.map.is_default:
-            default = _pill("Mặc định", "@surface_highest", "@primary")
+            default = OutlineChip("Mặc định", "neutral")
         else:
             default = TransparentPushButton("Đặt mặc định")
+            style_button(default, "tertiary", compact=True)
             default.clicked.connect(lambda: self.set_default(item))
             self.actions.append(default)
-        self.table.setCellWidget(row, DEFAULT, _cell(default))
+        self.table.setCellWidget(row, DEFAULT, cell_holder(default, left=12))
         open_button = TransparentPushButton(Icon.VIEW, "Mở")
         open_button.setToolTip("Mở bản đồ trong AutoCAD")
         open_button.clicked.connect(lambda: self.open(item))
@@ -223,7 +198,9 @@ class MapsTab(QWidget):
         delete_button.clicked.connect(lambda: self.delete(item))
         buttons = (open_button, edit_button, delete_button)
         self.actions.extend(buttons)
-        self.table.setCellWidget(row, ACTIONS, _cell(*buttons))
+        for button in buttons:
+            style_button(button, "tertiary", compact=True)
+        self.table.setCellWidget(row, ACTIONS, cell_holder(*buttons, left=12))
 
     def _enable(self):
         for button in (*self.actions, self.add_button, self.refresh_button):

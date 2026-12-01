@@ -39,20 +39,21 @@ TIMED_FIELDS = (
 )
 
 SHEET = """
-QLabel[role="section"] { font-size: @fs_tiny; font-weight: 700; }
-QFrame[role="sectionBar"] { background: @primary; border: none; }
-QFrame[role="rule"] { background: @outline_soft; border: none; max-height: 1px; }
+QLabel[role="section"] { font-size: @fs_heading; font-weight: 600; }
+QFrame[role="sectionBar"] { background: @accent; border: none; }
+QFrame[role="rule"] { background: @border_subtle; border: none; max-height: 1px; }
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="required"] { color: @error; font-size: @fs_small; }
-QLabel[role="formatHint"] { background: @surface_container; color: @muted;
+QLabel[role="required"] { color: @danger; font-size: @fs_small; }
+QLabel[role="formatHint"] { background: @sidebar; color: @text_secondary;
     border-radius: 6px; padding: 3px 8px; font-size: @fs_tiny; }
-QPushButton[role="choice"] { background: @surface; border: 1px solid @outline;
+QPushButton[role="choice"] { background: @surface; border: 1px solid @border;
     border-radius: 6px; text-align: left; }
-QPushButton[role="choice"]:hover { background: @surface_faint; }
-QPushButton[role="choice"]:checked { background: @surface_container;
+QPushButton[role="choice"]:hover { background: @bg; }
+QPushButton[role="choice"]:focus { border-color: @accent; }
+QPushButton[role="choice"]:checked { background: @sidebar;
     border: 2px solid @primary; }
 QLabel[role="choiceTitle"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="choiceHint"] { color: @muted; font-size: @fs_small; }
+QLabel[role="choiceHint"] { color: @text_secondary; font-size: @fs_small; }
 """
 
 
@@ -127,7 +128,7 @@ class RecordDialog(CardDialog):
             sheet=SHEET,
             parent=parent,
         )
-        self.body.setContentsMargins(28, 20, 28, 20)
+        self.body.setContentsMargins(24, 20, 24, 20)
         self.body.setSpacing(14)
         data = record.data if record else RecordData("Mới", "Mới")
         self.original_data = data
@@ -136,7 +137,7 @@ class RecordDialog(CardDialog):
         # 1. Applicant & location.
         required = QLabel("* Trường bắt buộc điền")
         required.setProperty("role", "required")
-        grid = self._section("1. THÔNG TIN NGƯỜI NỘP & ĐỊA ĐIỂM", required, 2)
+        grid = self._section("1. Người nộp và địa điểm", required, 2)
         self._text(grid, 0, 0, "record_code", "Mã hồ sơ", "VD: HS-2026-001", True)
         self._text(
             grid,
@@ -163,7 +164,7 @@ class RecordDialog(CardDialog):
         # 2. Process & dates.
         hint = QLabel("ⓘ  Định dạng bắt buộc: dd/MM/yyyy HH:mm")
         hint.setProperty("role", "formatHint")
-        grid = self._section("2. QUY TRÌNH & THỜI GIAN XỬ LÝ", hint, 3)
+        grid = self._section("2. Quy trình và thời gian xử lý", hint, 3)
         self._text(grid, 0, 0, "received_at", "Ngày tiếp nhận", TIME_PLACEHOLDER)
         self.original_deadline = (
             datetime.fromisoformat(data.deadline_at)
@@ -201,7 +202,7 @@ class RecordDialog(CardDialog):
         )
 
         # 3. Review status & results.
-        grid = self._section("3. TÌNH TRẠNG THẨM ĐỊNH & KẾT QUẢ", None, 2)
+        grid = self._section("3. Tình trạng thẩm định và kết quả", None, 2)
         self.status = StatusChoice(data.status)
         self._place(grid, 0, 0, "Trạng thái xử lý", self.status)
         stamps = QWidget()
@@ -295,7 +296,7 @@ class RecordDialog(CardDialog):
     def _place(self, grid, row, column, label, widget, required=False):
         caption = QLabel(
             label
-            + (f" <span style='color:{COLORS['error']}'>*</span>" if required else "")
+            + (f" <span style='color:{COLORS['danger']}'>*</span>" if required else "")
         )
         caption.setProperty("role", "field")
         grid.addWidget(caption, row * 2, column)
@@ -312,7 +313,7 @@ class RecordDialog(CardDialog):
         # Fluent's LineEdit overrides addAction; use Qt's leading-icon overload.
         QLineEdit.addAction(
             edit,
-            colored_icon(icon, COLORS["muted"]),
+            colored_icon(icon, COLORS["text_secondary"]),
             QLineEdit.ActionPosition.LeadingPosition,
         )
 
