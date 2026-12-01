@@ -24,12 +24,19 @@ from qfluentwidgets import (
     ToolButton,
     TransparentPushButton,
     TransparentToolButton,
-    setCustomStyleSheet,
 )
 
 from xaydungso.application.ports import NotificationError
 from xaydungso.domain.records import ValidationError, format_duration
 from xaydungso.domain.reminders import LOCAL_ZONE
+from xaydungso.presentation.components import (
+    DotStatus,
+    EmptyState,
+    OutlineChip,
+    PageHeader,
+    StatCard,
+    minimal_table,
+)
 from xaydungso.presentation.confirm import ConfirmBox
 from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.motion import unroll_height
@@ -37,25 +44,25 @@ from xaydungso.presentation.record_widgets import (
     Pager,
     check_click,
     compact_checkbox,
-    compact_checks,
-    icon_label,
 )
 from xaydungso.presentation.reminder_dialog import ReminderDialog
 from xaydungso.presentation.theme import (
     COLORS,
-    accent_button,
+    PANEL_GAP,
     qss,
     set_mono,
+    style_button,
+    style_controls,
     styled,
 )
 
 # Overall status of one reminder, derived from its two delivery channels.
 PENDING, SENT, FAILED, CANCELLED = "Chờ gửi", "Đã gửi", "Gửi lỗi", "Đã hủy"
-BADGES = {
-    PENDING: ("#fef3c7", "#b45309"),
-    SENT: ("#dcfce7", "#15803d"),
-    FAILED: ("#fee2e2", "#b91c1c"),
-    CANCELLED: ("#eceef3", "#5b616e"),
+TONES = {
+    PENDING: "warning",
+    SENT: "success",
+    FAILED: "danger",
+    CANCELLED: "neutral",
 }
 CHANNELS = (("telegram", "Telegram"), ("windows", "Windows"))
 STATE_LABELS = {
@@ -65,36 +72,29 @@ STATE_LABELS = {
     "failed": "Lỗi / chờ thử lại",
 }
 STATE_COLOURS = {
-    "pending": "#b45309",
-    "sending": "#1d4ed8",
-    "sent": "#15803d",
-    "failed": "#b91c1c",
+    "pending": COLORS["warning"],
+    "sending": COLORS["info"],
+    "sent": COLORS["success"],
+    "failed": COLORS["danger"],
 }
 
 SHEET = """
-QWidget#reminders { background: @page; }
-QLabel { background: transparent; color: @text; font-size: @fs_body; }
-QLabel#remTitle { font-size: @fs_page; font-weight: 700; }
-QLabel#remSubtitle, QLabel#remHelp { color: @muted; font-size: @fs_small; }
-QLabel#workerChip { border-radius: 8px; padding: 3px 10px; font-size: @fs_tiny;
-    font-weight: 600; background: #eceef3; color: #5b616e; }
-QLabel#workerChip[running="true"] { background: #dcfce7; color: #15803d; }
-QFrame[role="stat"], QFrame#remToolbar, QFrame#remCard { background: @surface;
-    border: 1px solid @outline_soft; border-radius: 8px; }
-QLabel[role="statTitle"] { color: @muted; font-size: @fs_small; }
-QLabel[role="statValue"] { font-size: @fs_stat; font-weight: 700; }
-QLabel[role="statIcon"] { border-radius: 20px; }
-QLabel#remCount { color: @muted; font-size: @fs_small; }
+QWidget#reminders { background: @bg; }
+QLabel { background: transparent; color: @ink; font-size: @fs_body; }
+QLabel#remHelp { color: @text_secondary; font-size: @fs_small; }
+QFrame#remToolbar, QFrame#remCard { background: @surface;
+    border: 1px solid @border; border-radius: 8px; }
+QLabel#remCount { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="main"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="sub"] { color: @muted; font-size: @fs_small; }
+QLabel[role="sub"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="main"][mono="true"], QLabel[role="sub"][mono="true"] {
     font-size: @fs_mono; }
-QFrame#remFooter { background: @surface_low; border: none;
-    border-top: 1px solid @outline_soft; border-bottom-left-radius: 8px;
+QFrame#remFooter { background: @table_header; border: none;
+    border-top: 1px solid @border_subtle; border-bottom-left-radius: 8px;
     border-bottom-right-radius: 8px; }
-QLabel#remFooterText { color: @muted; font-size: @fs_small; }
-QFrame#remBulk { background: @surface_container; border: none;
-    border-bottom: 1px solid @outline_soft; border-top-left-radius: 8px;
+QLabel#remFooterText { color: @text_secondary; font-size: @fs_small; }
+QFrame#remBulk { background: @selected; border: none;
+    border-bottom: 1px solid @border_subtle; border-top-left-radius: 8px;
     border-top-right-radius: 8px; }
 QLabel#remBulkText { font-size: @fs_body; font-weight: 600; }
 """
@@ -149,7 +149,7 @@ class RemindersPage(QWidget):
         ("KÊNH GỬI", 150),
         ("NỘI DUNG THÔNG BÁO", 0),
         ("THỜI GIAN DỰ KIẾN", 140),
-        ("TRẠNG THÁI", 110),
+        ("TRẠNG THÁI", 116),
         ("THAO TÁC", 124),
     )
     STATUS_FILTERS = ("Tất cả trạng thái", PENDING, SENT, FAILED, CANCELLED)
@@ -175,77 +175,43 @@ class RemindersPage(QWidget):
         self.newest_first = True
         self.editor = None
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(12)
+        layout.setContentsMargins(16, 4, 16, 12)
+        layout.setSpacing(10)
 
         # Header: title, worker state and actions.
-        header = QHBoxLayout()
-        header.setSpacing(8)
-        titles = QVBoxLayout()
-        titles.setSpacing(2)
-        row = QHBoxLayout()
-        row.setSpacing(10)
-        row.addWidget(icon_label(Icon.RINGER, 22, self, COLORS["text"]))
-        title = QLabel("Nhắc nhở", self)
-        title.setObjectName("remTitle")
-        self.worker_status = QLabel(self)
-        self.worker_status.setObjectName("workerChip")
-        row.addWidget(title)
-        row.addWidget(self.worker_status)
-        row.addStretch()
-        subtitle = QLabel(
-            "Lịch nhắc theo hạn xử lý, gửi qua Telegram và thông báo Windows", self
+        header = PageHeader(
+            "Nhắc nhở",
+            Icon.RINGER,
+            "Lịch nhắc theo hạn xử lý, gửi qua Telegram và thông báo Windows",
+            self,
         )
-        subtitle.setObjectName("remSubtitle")
-        titles.addLayout(row)
-        titles.addWidget(subtitle)
-        header.addLayout(titles, 1)
+        self.worker_status = DotStatus("", "neutral", header)
+        header.extras.addWidget(self.worker_status)
         self.start_button = PushButton(Icon.PLAY, "Bật nhắc nền", self)
         self.stop_button = PushButton(Icon.PAUSE, "Dừng nhắc nền", self)
         self.settings_button = PushButton(Icon.SETTING, "Cấu hình", self)
         self.settings_button.setToolTip("Cấu hình nội dung thông báo (mẫu lịch nhắc)")
         self.add_button = PrimaryPushButton(Icon.ADD, "Tạo nhắc nhở", self)
-        accent_button(self.add_button)
-        for button in (
+        header.add_actions(
             self.start_button,
             self.stop_button,
             self.settings_button,
             self.add_button,
-        ):
-            header.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(header)
+        )
+        layout.addWidget(header)
 
         # Three status counters.
         stats = QHBoxLayout()
-        stats.setSpacing(12)
+        stats.setSpacing(PANEL_GAP)
         self.stat_values = {}
         for status, icon in (
             (PENDING, Icon.HISTORY),
             (SENT, Icon.ACCEPT),
             (FAILED, Icon.INFO),
         ):
-            background, colour = BADGES[status]
-            card = QFrame(self)
-            card.setProperty("role", "stat")
-            box = QHBoxLayout(card)
-            box.setContentsMargins(16, 12, 16, 12)
-            texts = QVBoxLayout()
-            texts.setSpacing(2)
-            caption = QLabel(status, card)
-            caption.setProperty("role", "statTitle")
-            value = QLabel("—", card)
-            value.setProperty("role", "statValue")
-            texts.addWidget(caption)
-            texts.addWidget(value)
-            tile = icon_label(icon, 18, card, colour)
-            tile.setProperty("role", "statIcon")
-            tile.setFixedSize(40, 40)
-            tile.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            tile.setStyleSheet(f"background: {background}; border-radius: 20px;")
-            box.addLayout(texts, 1)
-            box.addWidget(tile)
+            card = StatCard(status, icon, TONES[status], self)
             stats.addWidget(card, 1)
-            self.stat_values[status] = value
+            self.stat_values[status] = card.value
         layout.addLayout(stats)
 
         # Toolbar: search, status filter, sort, count and refresh.
@@ -292,6 +258,7 @@ class RemindersPage(QWidget):
         )
         self.bulk_delete_button.setToolTip("Xóa vĩnh viễn các lịch đã chọn")
         self.bulk_clear_button = TransparentPushButton("Bỏ chọn", self.bulk_bar)
+        style_button(self.bulk_delete_button, "soft")
         bulk.addWidget(self.bulk_text)
         bulk.addStretch()
         bulk.addWidget(self.bulk_delete_button)
@@ -307,6 +274,8 @@ class RemindersPage(QWidget):
         self.check_all.setFixedSize(22, 22)
         self.check_all.setToolTip("Chọn / bỏ chọn tất cả lịch trên trang")
         card_box.addWidget(self.reminders_table, 1)
+        self.empty = EmptyState(card)
+        card_box.addWidget(self.empty, 1)
         footer = QFrame(card)
         footer.setObjectName("remFooter")
         foot = QHBoxLayout(footer)
@@ -331,6 +300,7 @@ class RemindersPage(QWidget):
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
 
+        style_controls(self)
         self.add_button.clicked.connect(lambda: self.edit())
         self.settings_button.clicked.connect(self.open_templates.emit)
         self.refresh_button.clicked.connect(self.refresh)
@@ -369,31 +339,14 @@ class RemindersPage(QWidget):
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        table.verticalHeader().hide()
-        table.verticalHeader().setDefaultSectionSize(54)
-        table.setBorderVisible(False)
-        table.setAlternatingRowColors(False)
-        compact_checks(table)
-        table.setWordWrap(False)
-        table.setShowGrid(True)
+        minimal_table(table, row=54, inset=12)  # Two text lines per cell.
         header = table.horizontalHeader()
-        header.setDefaultAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
         for column, (_, width) in enumerate(self.COLUMNS):
             if width:
                 header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
                 header.resizeSection(column, width)
             else:
                 header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
-        sheet = qss(
-            "QTableView { gridline-color: @outline_soft; }"
-            " QHeaderView::section { background-color: @surface_low; color: @muted;"
-            " font-family: @font; font-size: @fs_tiny; font-weight: 600; border: none;"
-            " border-right: 1px solid @outline_soft;"
-            " border-bottom: 1px solid @outline_soft; padding-left: 12px; }"
-        )
-        setCustomStyleSheet(table, sheet, sheet)
         return table
 
     # Data -------------------------------------------------------------------------
@@ -419,10 +372,10 @@ class RemindersPage(QWidget):
         self._show()
         try:
             running = self.background.running()
-            self.worker_status.setText(
-                "●  Nhắc nền đang chạy" if running else "●  Nhắc nền đang dừng"
+            self.worker_status.set(
+                "Nhắc nền đang chạy" if running else "Nhắc nền đang dừng",
+                "success" if running else "neutral",
             )
-            self.worker_status.setProperty("running", running)
             self.worker_status.setToolTip(
                 ""
                 if running
@@ -431,10 +384,7 @@ class RemindersPage(QWidget):
             self.start_button.setVisible(not running)
             self.stop_button.setVisible(running)
         except OSError:
-            self.worker_status.setText("●  Không kiểm tra được nhắc nền")
-            self.worker_status.setProperty("running", False)
-        self.worker_status.style().unpolish(self.worker_status)
-        self.worker_status.style().polish(self.worker_status)
+            self.worker_status.set("Không kiểm tra được nhắc nền", "danger")
 
     def _matches(self, reminder):
         index = self.status_filter.currentIndex()
@@ -473,6 +423,23 @@ class RemindersPage(QWidget):
         table.setRowCount(len(self.visible))
         for row, reminder in enumerate(self.visible):
             self._fill(row, reminder)
+        table.setVisible(bool(self.visible))
+        if self.visible:
+            self.empty.clear()
+        elif self.reminders:
+            self.empty.show_state(
+                Icon.VIEW,
+                "",
+                "Không tìm thấy lịch nhắc phù hợp",
+                "Thử từ khóa khác hoặc đổi bộ lọc trạng thái.",
+            )
+        else:
+            self.empty.show_state(
+                Icon.RINGER,
+                "",
+                "Chưa có lịch nhắc",
+                "Chọn Tạo nhắc nhở để đặt lịch trước hạn xử lý.",
+            )
         span = f"{start + 1} - {start + len(self.visible)}" if self.visible else "0"
         self.footer_text.setText(f"Hiển thị {span} trên tổng số {len(matching)} lịch")
         self.count.setText(f"{len(matching)} lời nhắc")
@@ -485,7 +452,7 @@ class RemindersPage(QWidget):
         code = QLabel(record.data.record_code if record else "—")
         code.setStyleSheet(
             qss("color: @primary; font-family: @mono; font-size: @fs_mono;")
-            + " font-weight: 700;"
+            + " font-weight: 600;"
         )
         who = (
             (record.data.applicant_name, record.data.address or "Chưa có địa chỉ")
@@ -556,13 +523,7 @@ class RemindersPage(QWidget):
 
     @staticmethod
     def _badge(status):
-        background, colour = BADGES[status]
-        label = QLabel(status)
-        label.setStyleSheet(
-            f"background: {background}; color: {colour}; border-radius: 4px;"
-            + qss(" padding: 2px 8px; font-size: @fs_tiny; font-weight: 600;")
-        )
-        return label
+        return OutlineChip(status, TONES[status])
 
     def _stack(self, widgets, tooltip=""):
         cell = styled(QWidget(), "QWidget { background: transparent; }")
@@ -595,6 +556,7 @@ class RemindersPage(QWidget):
             (Icon.DELETE, "Xóa lịch vĩnh viễn", True, self.delete),
         ):
             button = TransparentToolButton(icon, cell)
+            style_button(button, "tertiary", compact=True)
             button.setIconSize(QSize(14, 14))
             button.setToolTip(tip if enabled else f"{tip} (không khả dụng)")
             button.setEnabled(enabled)

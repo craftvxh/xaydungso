@@ -1,8 +1,9 @@
 # Cài đặt
 
 Trang **Cài đặt** (đáy thanh điều hướng) quản lý cấu hình cho một người dùng trên máy.
-Bố cục theo ảnh người dùng gửi 19/11/2026: tiêu đề `Cài đặt hệ thống / <mục>`, cột trái chọn
-mục, nội dung bên phải. Thông báo kết quả hiện ở cuối trang và được xóa khi đổi mục.
+Bố cục theo ảnh người dùng gửi 19/11/2026: tiêu đề `Cài đặt / <mục>`, cột trái chọn
+mục, nội dung bên phải. Chữ rút gọn theo yêu cầu người dùng 02/12/2026: mục **Dữ liệu / Telegram / Sổ Excel**,
+bỏ câu mô tả dưới tiêu đề; giải thích cần thiết nằm ở tooltip. Thông báo kết quả hiện ở cuối trang và được xóa khi đổi mục.
 
 ## Dữ liệu (SQLite) — chỉ đọc
 
@@ -22,23 +23,23 @@ mục, nội dung bên phải. Thông báo kết quả hiện ở cuối trang v
   tại trong `settings.json`. Ngoài Windows vẫn lưu được đường dẫn Excel nhưng không lưu token.
   Không chuyển file cấu hình chứa token sang tài khoản/máy khác.
   Tham khảo [Microsoft DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata).
-- **Kiểm tra kết nối** gọi getMe/getChat, không gửi tin. **Gửi thử** gửi đúng một tin mỗi lần
+- **Kiểm tra** gọi getMe/getChat, không gửi tin. **Gửi thử** gửi đúng một tin mỗi lần
   bấm. Cả hai dùng ô đang nhập, không tự lưu, không tự thử lại; hai nút bị khóa khi đang xử lý.
   Chat ID của chính bot bị từ chối; lỗi không lộ token. Test tự động dùng mock, không gửi thật.
 - **Lưu** để lịch nhắc dùng cấu hình mới. Worker đọc lại cấu hình Telegram trước mỗi lần gửi,
   không cần khởi động lại; nếu đọc lỗi thì không gửi tới đích cũ.
-- Công tắc **Khởi động nhắc nền cùng Windows** (bật mặc định từ lần mở app đầu tiên) tạo/xóa lối
+- Công tắc **Nhắc nền cùng Windows** (bật mặc định từ lần mở app đầu tiên) tạo/xóa lối
   tắt Startup ngay khi gạt, không qua **Lưu**; trạng thái đọc lại khi mở trang. Chi tiết:
   [reminders.md](reminders.md#worker-nhắc-nền).
 
 ## Sổ theo dõi Excel
 
-- Một file làm việc duy nhất; **Duyệt vị trí…** để chọn file `.xlsx` có sẵn cùng mẫu 14 cột A–N.
+- Một file làm việc duy nhất; **Chọn file** để chọn file `.xlsx` có sẵn cùng mẫu 14 cột A–N.
   Mặc định dùng trực tiếp `docs/modules/excel/templates/so_theo_doi.xlsx`. Đổi file áp dụng
   khi mở lại phần mềm; không tự tạo file mới hay xóa workbook cũ.
 - Thẻ: Tự động cập nhật (luôn bật — ghi khi lưu/xóa hồ sơ), lần ghi file gần nhất (theo thời
   gian sửa file), số hồ sơ ứng dụng đã ghi vào file đó.
-- **Mở file Excel**, **Ghi lại ngay** (ghi lại toàn bộ hồ sơ, dùng khi lần ghi trước lỗi), **Lưu**.
+- **Mở file**, **Ghi lại ngay** (ghi lại toàn bộ hồ sơ, dùng khi lần ghi trước lỗi), **Lưu**.
 - Luôn giữ dòng cũ, thêm/sửa theo mã. `excel_policy` chỉ để tương thích file cấu hình cũ và
   được chuẩn hóa về merge. Chi tiết: [Excel](excel.md#excel--ghi-một-chiều-vào-sổ-làm-việc-có-sẵn).
 

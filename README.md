@@ -22,6 +22,9 @@ qua Telegram / Windows và ghi sổ theo dõi Excel. Chạy cục bộ, không c
 - **Trích xuất tọa độ**: đọc bảng tọa độ từ ảnh (offline), đối chiếu và sửa, sao chép lệnh PL, mở bản đồ DWG trong
   AutoCAD, vẽ đường bao và phóng tới thửa; không tự lưu bản vẽ. Quản lý danh sách bản đồ DWG
   ([hướng dẫn](.claude/docs/coordinates.md#hướng-dẫn-sử-dụng)).
+- **Tính toán**: mật độ và diện tích xây dựng tối đa, tổng diện tích sàn, số tầng, hệ số sử dụng đất, mật độ
+  xây dựng, chiều cao công trình; tính lại ngay khi nhập, sao chép kết quả, không lưu
+  ([quy tắc](.claude/docs/calculator.md)).
 - **Cài đặt**: thông tin cơ sở dữ liệu (chỉ đọc), Bot Token/Chat ID Telegram (kiểm tra, gửi thử;
   token mã hóa theo tài khoản Windows), chọn file Excel làm việc.
 

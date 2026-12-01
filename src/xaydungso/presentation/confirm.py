@@ -1,23 +1,19 @@
 """Confirmation box: only the card is shown; the app behind is lightly dimmed."""
 
 from PyQt6.QtGui import QColor
-from qfluentwidgets import MessageBox, setCustomStyleSheet
+from qfluentwidgets import MessageBox
 
-from xaydungso.presentation.theme import qss, ui_font
+from xaydungso.presentation.components import icon_label
+from xaydungso.presentation.icons import Icon
+from xaydungso.presentation.theme import COLORS, qss, style_button, ui_font
 
 # Same type scale as CardDialog titles and body text.
 TITLE = qss("QLabel { font-family: @font; font-size: @fs_heading; font-weight: 600; }")
 BODY = qss("QLabel { font-family: @font; font-size: @fs_body; }")
 
-# DESIGN.md "Level 4" modal veil: #0F172A at ~30% instead of Fluent's light
+# DESIGN.md "Level 4" modal veil: ink at ~30% instead of Fluent's light
 # theme default (white 60%), which the app's white theme made fully opaque.
-VEIL = QColor(15, 23, 42, 77)
-DANGER = qss(
-    "PrimaryPushButton { background-color: #b91c1c; color: #ffffff;"
-    " border: 1px solid #b91c1c; border-radius: 6px; }"
-    " PrimaryPushButton:hover { background-color: #991b1b; border-color: #991b1b; }"
-    " PrimaryPushButton:pressed { background-color: #7f1d1d; }"
-)
+VEIL = QColor(41, 37, 36, 77)
 
 
 class ConfirmBox(MessageBox):
@@ -33,7 +29,14 @@ class ConfirmBox(MessageBox):
         self.yesButton.setText(yes)
         self.cancelButton.setText(no)
         if danger:
-            self.yesButton.setProperty("xdsStyled", True)
-            setCustomStyleSheet(self.yesButton, DANGER, DANGER)
+            icon = icon_label(Icon.INFO, 24, self, COLORS["danger"])
+            icon.setStyleSheet("background: transparent;")
+            self.textLayout.insertWidget(0, icon)
+            style_button(self.yesButton, "danger")
+            # Fluent styles this button by name, which would outrank the variant.
+            self.cancelButton.setObjectName("")
+            style_button(self.cancelButton, "secondary")
+            self.buttonLayout.removeWidget(self.cancelButton)
+            self.buttonLayout.insertWidget(0, self.cancelButton, 1)
         # The safe choice gets keyboard focus.
         self.cancelButton.setFocus()

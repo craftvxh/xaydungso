@@ -12,10 +12,12 @@ from PyQt6.QtGui import QColor, QIcon
 from qfluentwidgets import FluentIconBase, Theme, isDarkTheme
 from qfluentwidgets.common.icon import SvgIconEngine, writeSvg
 
+from xaydungso.presentation.theme import COLORS
+
 ICON_DIR = Path(__file__).resolve().parent / "icons"
 # Application logo (window, taskbar, Alt+Tab); the .exe uses packaging/xaydungso.ico.
 LOGO = Path(__file__).resolve().parent / "logo.svg"
-LIGHT_FILL, DARK_FILL = "#212121", "#ffffff"
+LIGHT_FILL, DARK_FILL = COLORS["ink"], COLORS["on_primary"]
 
 
 def _fill(theme):
@@ -31,6 +33,7 @@ def colored_icon(icon, color):
 class Icon(FluentIconBase, Enum):
     ACCEPT = "checkmark"
     ADD = "add"
+    CALCULATOR = "calculator"
     CALENDAR = "calendar"
     CLOSE = "dismiss"
     DELETE = "delete"
@@ -45,6 +48,7 @@ class Icon(FluentIconBase, Enum):
     PAUSE = "pause"
     PLAY = "play"
     RINGER = "alert"
+    SCAN = "scan_text"
     SCROLL = "arrow_sort"
     SEND = "send"
     SETTING = "settings"

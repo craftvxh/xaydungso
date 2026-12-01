@@ -15,6 +15,7 @@ kiểm chứng.
 | [reminders.md](reminders.md) | Nhắc nhở, mẫu thông báo, vận hành worker |
 | [settings.md](settings.md) | Cài đặt: Dữ liệu, Telegram Bot, Sổ theo dõi Excel |
 | [coordinates.md](coordinates.md) | Trích xuất tọa độ và quản lý bản đồ DWG: kế hoạch, kết quả, hướng dẫn sử dụng |
+| [calculator.md](calculator.md) | Tính toán: mật độ, diện tích, hệ số sử dụng đất, chiều cao; quy tắc chưa chốt |
 
 Trang tải xuống tĩnh (GitHub Pages): `website/` — sửa tên tệp phát hành trong `website/js/config.js`; triển khai bằng `.github/workflows/deploy-website.yml`.
 
@@ -48,7 +49,8 @@ Triển khai theo module và thứ tự phụ thuộc; mỗi giai đoạn có te
 | UI | Giao diện theo thiết kế Stitch, icon Windows 11, hiệu ứng, hộp xác nhận | Xong — tiếp tục chỉnh theo phản hồi |
 | 07 | Kiểm thử tích hợp và đóng gói Windows (`.exe`) | Script build có sẵn; chưa build/nghiệm thu |
 | CE | Trích xuất tọa độ, quản lý bản đồ DWG, mở AutoCAD ([kế hoạch](coordinates.md)) | CE-00 xong; CE-01 xong code, test thật trên DWG tạm, chờ đối chiếu DWG thật; CE-02 xong, chờ nghiệm thu; CE-03 → CE-08 xong code và test; chờ ảnh thật, DWG thật, máy sạch |
-| Sau | Tạo văn bản Word, tính toán xây dựng chuyên ngành | Hoãn — chờ mẫu và quy tắc |
+| TT | Tính toán theo bảng `tinhtoan` ([đặc tả](calculator.md)) | Xong code và test; chờ người dùng nghiệm thu |
+| Sau | Tạo văn bản Word, tính toán xây dựng chuyên ngành khác | Hoãn — chờ mẫu và quy tắc |
 
 Ngoài phạm vi (CLAUDE.md): nhập Excel → SQLite, cloud, sao lưu/khôi phục database, đa người dùng.
 Chưa có đặc tả: loại công trình, bản đồ quy hoạch (khác danh sách file DWG của CE-02), nhật ký xử lý, tự phát hiện Chat ID,
@@ -76,6 +78,8 @@ Không quay lại các quyết định cũ chỉ vì đọc được lịch sử
 | Tài liệu trong `docs/` nhiều thư mục; `AGENTS.md`, `CONTEXT.md`, `process.md` ở gốc | Tất cả trong `.claude/` (CLAUDE.md, docs/, process.md); `docs/` chỉ còn mẫu Excel |
 | BAT giữ terminal | Chạy ẩn qua VBS, lỗi bằng hộp thoại/log |
 | Trang "Văn bản GPXD" tạo file Word từ mẫu (27/11/2026) | Đã loại bỏ theo yêu cầu người dùng (30/11/2026); tạo văn bản Word trở lại trạng thái hoãn |
+| Bảng màu navy/slate "Slate Minimal Desktop" | "Architect Sand" (chốt 02/12/2026); logo giữ navy |
+| Đường kẻ cột trong bảng (18/11/2026), badge nền màu, thẻ tô màu cả nền | Minimal Table, Outline Chip, Icon Accent Card ([Design System v2.0](ui.md#design-system-v20), 02/12/2026) |
 
 ## Kiểm chứng
 

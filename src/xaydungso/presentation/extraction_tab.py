@@ -28,28 +28,33 @@ from xaydungso.domain.coordinate_parser import clipboard_text
 from xaydungso.domain.maps import MapStatus
 from xaydungso.domain.records import ValidationError
 from xaydungso.presentation.clipboard_image import read_clipboard
+from xaydungso.presentation.components import OutlineChip
 from xaydungso.presentation.confirm import ConfirmBox
 from xaydungso.presentation.coordinate_table import CoordinateTable
 from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.image_view import ImageView
 from xaydungso.presentation.record_widgets import compact_checkbox
-from xaydungso.presentation.theme import accent_button, styled
+from xaydungso.presentation.theme import (
+    SPLITTER,
+    SPLITTER_WIDTH,
+    style_button,
+    styled,
+)
 
 FAILED = "Không thực hiện được. Hãy thử lại."
 
-SHEET = """
-QLabel { background: transparent; color: @text; font-size: @fs_body; }
-QFrame[role="panel"] { background: @surface; border: 1px solid @outline_soft;
+SHEET = (
+    """
+QLabel { background: transparent; color: @ink; font-size: @fs_body; }
+QFrame[role="panel"] { background: @surface; border: 1px solid @border;
     border-radius: 8px; }
 QLabel[role="panelTitle"] { font-size: @fs_heading; font-weight: 600; }
-QLabel[role="muted"] { color: @muted; font-size: @fs_small; }
-QLabel#extractIssues { color: @pending_fg; font-size: @fs_small; }
-QLabel#extractIssues[error="true"] { color: @error; }
-QLabel#extractState { background: @surface_container; color: @primary;
-    border-radius: 8px; padding: 1px 8px; font-size: @fs_tiny; font-weight: 600; }
-QSplitter { background: transparent; }
-QSplitter::handle { background: transparent; }
+QLabel[role="muted"] { color: @text_secondary; font-size: @fs_small; }
+QLabel#extractIssues { color: @warning; font-size: @fs_small; }
+QLabel#extractIssues[error="true"] { color: @danger; }
 """
+    + SPLITTER
+)
 
 
 class State(Enum):
@@ -60,6 +65,15 @@ class State(Enum):
     READY = "Sẵn sàng"
     OPENING = "Đang mở AutoCAD…"
     ERROR = "Có lỗi"
+
+
+STATE_TONES = {
+    State.PROCESSING: "info",
+    State.OPENING: "info",
+    State.REVIEW: "warning",
+    State.READY: "success",
+    State.ERROR: "danger",
+}
 
 
 class ExtractionTab(QWidget):
@@ -83,7 +97,7 @@ class ExtractionTab(QWidget):
         self.progress.hide()
         layout.addWidget(self.progress)
         split = QSplitter(Qt.Orientation.Horizontal, self)
-        split.setHandleWidth(10)
+        split.setHandleWidth(SPLITTER_WIDTH)
         split.setChildrenCollapsible(False)
         split.addWidget(self._image_panel())
         split.addWidget(self._result_panel())
@@ -143,7 +157,7 @@ class ExtractionTab(QWidget):
         self.area_label.setWordWrap(True)
         self.area_button = TransparentPushButton("Bỏ vùng chọn", panel)
         self.extract_button = PrimaryPushButton("Trích xuất", panel)
-        accent_button(self.extract_button)
+        style_button(self.extract_button, "primary")
         foot.addWidget(self.area_label, 1)
         foot.addWidget(self.area_button)
         foot.addWidget(self.extract_button)
@@ -161,8 +175,7 @@ class ExtractionTab(QWidget):
 
     def _result_panel(self):
         panel, box, head = self._panel("Kết quả trích xuất")
-        self.state_label = QLabel(panel)
-        self.state_label.setObjectName("extractState")
+        self.state_label = OutlineChip("", "neutral", panel)
         head.addWidget(self.state_label)
         self.table = CoordinateTable(panel)
         box.addWidget(self.table, 1)
@@ -200,7 +213,6 @@ class ExtractionTab(QWidget):
         self.copy_button = PushButton("Sao chép lệnh PL", panel)
         self.copy_button.setToolTip("Dán vào dòng lệnh AutoCAD rồi nhấn Enter hai lần")
         self.open_button = PrimaryPushButton("Mở AutoCAD", panel)
-        accent_button(self.open_button)
         actions.addStretch()
         actions.addWidget(self.copy_button)
         actions.addWidget(self.open_button)
@@ -245,7 +257,7 @@ class ExtractionTab(QWidget):
 
     def _set(self, state):
         self.state = state
-        self.state_label.setText(state.value)
+        self.state_label.set(state.value, STATE_TONES.get(state, "neutral"))
         self._buttons()
 
     def _update(self):

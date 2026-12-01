@@ -5,16 +5,17 @@ from dataclasses import dataclass, field
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import QAbstractItemView, QHeaderView, QTableWidgetItem
-from qfluentwidgets import TableWidget, setCustomStyleSheet
+from qfluentwidgets import TableWidget
 
 from xaydungso.domain.coordinate_parser import Checked, Level, check_rows
 from xaydungso.domain.coordinate_table import Cell, Table
-from xaydungso.presentation.theme import COLORS, mono_font, qss
+from xaydungso.presentation.components import minimal_table
+from xaydungso.presentation.theme import COLORS, mono_font
 
 HEADERS = ("STT", "X (m)", "Y (m)")
 INDEX, X, Y = range(3)
 COLUMN = {"x": X, "y": Y}
-ERROR_BG, DOUBT_BG = "#fee2e2", COLORS["pending_bg"]
+ERROR_BG, DOUBT_BG = COLORS["danger_surface"], COLORS["warning_surface"]
 
 
 @dataclass
@@ -43,24 +44,11 @@ class CoordinateTable(TableWidget):
             | QAbstractItemView.EditTrigger.EditKeyPressed
             | QAbstractItemView.EditTrigger.AnyKeyPressed
         )
-        self.setWordWrap(False)
-        self.setAlternatingRowColors(False)
-        self.verticalHeader().hide()
-        self.verticalHeader().setDefaultSectionSize(36)
+        minimal_table(self)
         header = self.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(INDEX, QHeaderView.ResizeMode.Fixed)
         header.resizeSection(INDEX, 64)
-        header.setDefaultAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
-        sheet = qss(
-            "QTableView { gridline-color: @outline_soft; }"
-            " QHeaderView::section { background-color: @surface_low; color: @muted;"
-            " font-family: @font; font-size: @fs_tiny; font-weight: 600; border: none;"
-            " border-bottom: 1px solid @outline_soft; padding-left: 19px; }"
-        )
-        setCustomStyleSheet(self, sheet, sheet)
         self.itemChanged.connect(self._changed)
         self.currentCellChanged.connect(lambda *_: self._current())
 

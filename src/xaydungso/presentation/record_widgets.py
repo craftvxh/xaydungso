@@ -2,12 +2,11 @@
 
 from datetime import datetime
 
-from PyQt6.QtCore import QEvent, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPen
+from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QButtonGroup,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -16,51 +15,21 @@ from PyQt6.QtWidgets import (
 )
 from qfluentwidgets import (
     ScrollArea,
-    TableItemDelegate,
     setCustomStyleSheet,
 )
-from qfluentwidgets.components.widgets.check_box import CheckBoxIcon
 
 from xaydungso.domain.records import RecordStatus
 from xaydungso.domain.reminders import LOCAL_ZONE
-from xaydungso.presentation.icons import Icon, colored_icon
-from xaydungso.presentation.theme import COLORS, qss, styled
+from xaydungso.presentation.components import OutlineChip, icon_label
+from xaydungso.presentation.icons import Icon
+from xaydungso.presentation.theme import (
+    COLORS,
+    CONTROL_HEIGHT,
+    refresh_style,
+    styled,
+)
 
 DETAIL_WIDTH = 360
-CHECK_SIZE = 16  # Design spec: 16px boxes, 4px radius, slate when checked.
-
-
-class CompactCheckDelegate(TableItemDelegate):
-    """Fluent table delegate drawing smaller checkboxes 16px into the cell."""
-
-    def _drawCheckBox(self, painter, option, index):
-        painter.save()
-        state = Qt.CheckState(index.data(Qt.ItemDataRole.CheckStateRole))
-        rect = QRectF(
-            option.rect.x() + 16,
-            option.rect.center().y() - CHECK_SIZE / 2 + 0.5,
-            CHECK_SIZE,
-            CHECK_SIZE,
-        )
-        if state == Qt.CheckState.Unchecked:
-            painter.setPen(QPen(QColor("#94a3b8"), 1.5))
-            painter.setBrush(QColor("#ffffff"))
-            painter.drawRoundedRect(rect, 4, 4)
-        else:
-            painter.setPen(QColor(COLORS["primary_container"]))
-            painter.setBrush(QColor(COLORS["primary_container"]))
-            painter.drawRoundedRect(rect, 4, 4)
-            icon = (
-                CheckBoxIcon.ACCEPT
-                if state == Qt.CheckState.Checked
-                else CheckBoxIcon.PARTIAL_ACCEPT
-            )
-            icon.render(painter, rect.adjusted(1, 1, -1, -1))
-        painter.restore()
-
-
-def compact_checks(table):
-    table.setItemDelegate(CompactCheckDelegate(table))
 
 
 def compact_checkbox(checkbox):
@@ -71,9 +40,7 @@ def compact_checkbox(checkbox):
         " CheckBox::indicator { width: 14px; height: 14px; }"
     )
     setCustomStyleSheet(checkbox, sheet, sheet)
-    checkbox.setCheckedColor(
-        QColor(COLORS["primary_container"]), QColor(COLORS["primary_container"])
-    )
+    checkbox.setCheckedColor(QColor(COLORS["primary"]), QColor(COLORS["primary"]))
     return checkbox
 
 
@@ -107,32 +74,12 @@ def deadline_info(data, now=None):
     return text, "Hôm nay" if days == 0 else f"Còn {days:02d} ngày", False
 
 
-def icon_label(icon, size=16, parent=None, color=None):
-    """A QLabel showing a Fluent icon pixmap (optionally recoloured)."""
-    label = QLabel(parent)
-    qicon = colored_icon(icon, color) if color else icon.icon()
-    label.setPixmap(qicon.pixmap(QSize(size, size)))
-    label.setFixedSize(size, size)
-    return label
-
-
-def badge_qss(status):
-    done = status is RecordStatus.COMPLETE
-    return qss(
-        "QLabel { background: %s; color: %s; border-radius: 4px;"
-        " padding: 2px 8px; font-size: @fs_tiny; font-weight: 500; }"
-        % (("@done_bg", "@done_fg") if done else ("@pending_bg", "@pending_fg"))
-    )
-
-
-def status_text(status):
-    return ("✓ " if status is RecordStatus.COMPLETE else "● ") + status.value
+STATUS_TONES = {RecordStatus.INCOMPLETE: "warning", RecordStatus.COMPLETE: "success"}
 
 
 def status_badge(status, parent=None):
-    """Coloured pill shown in the table and detail pane."""
-    label = QLabel(status_text(status), parent)
-    return styled(label, badge_qss(status))
+    """Outline chip shown in the table and detail pane."""
+    return OutlineChip(status.value, STATUS_TONES[status], parent)
 
 
 class StatusFilter(QFrame):
@@ -140,7 +87,6 @@ class StatusFilter(QFrame):
 
     currentIndexChanged = pyqtSignal(int)
     LABELS = ("Tất cả", *(item.value for item in RecordStatus))
-    MARKS = ("", "●", "✓")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -148,47 +94,43 @@ class StatusFilter(QFrame):
         styled(
             self,
             """
-            QFrame#statusFilter { background: @surface_low; border: 1px solid @outline;
-                border-radius: 8px; }
-            QPushButton { background: transparent; border: 1px solid transparent;
+            QFrame#statusFilter { background: transparent; border: none; }
+            QPushButton { background: @surface; border: 1px solid @border;
                 border-radius: 6px; }
-            QPushButton:hover { background: @surface_container; }
-            QPushButton:checked { background: @surface; border-color: @outline; }
-            QLabel { background: transparent; color: @muted; font-size: @fs_small; }
-            QLabel[checked="true"] { color: @text; font-weight: 600; }
-            QLabel[role="mark"] { color: @secondary; font-size: @fs_tiny; }
-            QLabel[role="mark"][done="true"] { color: @primary; font-size: @fs_small; }
-            QLabel[role="count"] { background: @surface_container; border-radius: 8px;
+            QPushButton:hover { background: @table_header; }
+            QPushButton:focus { border-color: @accent; }
+            QPushButton:checked { background: @primary; border-color: @primary; }
+            QPushButton:checked:focus { border-color: @accent; }
+            QLabel { background: transparent; color: @text_secondary;
+                font-size: @fs_body; }
+            QLabel[checked="true"] { color: @on_primary; font-weight: 600; }
+            QLabel[role="count"] { background: @sidebar; border-radius: 8px;
                 padding: 0 6px; font-size: @fs_tiny; }
-            QLabel[role="count"][checked="true"] { background: @secondary_container;
-                color: @text; }
+            QLabel[role="count"][checked="true"] { background: @primary_hover;
+                color: @on_primary; }
             """,
         )
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(3, 3, 3, 3)
-        layout.setSpacing(3)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
         self.group = QButtonGroup(self)
         self.buttons, self.labels, self.counts = [], [], []
         for index, text in enumerate(self.LABELS):
             button = QPushButton(self)
             button.setCheckable(True)
+            button.setFixedHeight(CONTROL_HEIGHT)
+            button.setAccessibleName(text)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             inner = QHBoxLayout(button)
             inner.setContentsMargins(10, 3, 8, 3)
             inner.setSpacing(6)
-            parts = []
-            if self.MARKS[index]:
-                mark = QLabel(self.MARKS[index], button)
-                mark.setProperty("role", "mark")
-                mark.setProperty("done", index == 2)
-                parts.append(mark)
             label = QLabel(text, button)
             count = QLabel("0", button)
             count.setProperty("role", "count")
-            parts += [label, count]
+            parts = (label, count)
             for part in parts:
                 part.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-                inner.addWidget(part)
+                inner.addWidget(part, 0, Qt.AlignmentFlag.AlignVCenter)
             self.group.addButton(button, index)
             layout.addWidget(button)
             self.buttons.append(button)
@@ -207,7 +149,7 @@ class StatusFilter(QFrame):
                 part.setProperty("checked", button.isChecked())
                 part.style().unpolish(part)
                 part.style().polish(part)
-            button.setMinimumSize(button.layout().sizeHint())
+            button.setMinimumWidth(button.layout().sizeHint().width())
 
     def currentIndex(self):
         return self.group.checkedId()
@@ -241,13 +183,15 @@ class Pager(QWidget):
         styled(
             self,
             """
-            QLabel { background: transparent; color: @muted; font-size: @fs_tiny; }
-            QPushButton { background: @surface; color: @text; font-size: @fs_tiny;
-                border: 1px solid @outline_soft; border-radius: 4px; }
-            QPushButton:hover { background: @surface_container; }
+            QLabel { background: transparent; color: @text_secondary; font-size: @fs_tiny; }
+            QPushButton { background: @surface; color: @ink; font-size: @fs_small;
+                border: 1px solid @border; border-radius: 6px; }
+            QPushButton:hover { background: @table_header; }
+            QPushButton:focus { border-color: @accent; }
             QPushButton:checked { background: @primary; color: @on_primary;
-                border-color: @primary; font-weight: 700; }
-            QPushButton:disabled { color: @outline; background: @surface; }
+                border-color: @primary; font-weight: 600; }
+            QPushButton:disabled { color: @text_placeholder; background: @disabled_bg;
+                border-color: @border_subtle; }
             """,
         )
         self.page, self.pages = 0, 1
@@ -270,7 +214,7 @@ class Pager(QWidget):
 
     def _button(self, text, action):
         button = QPushButton(text, self)
-        button.setFixedSize(24, 24)
+        button.setFixedSize(30, 30)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.clicked.connect(action)
         return button
@@ -292,6 +236,11 @@ class Pager(QWidget):
             button.setCheckable(True)
             button.setChecked(number == page)
             self.numbers.addWidget(button)
+        # Pages hidden on either side of the five shown.
+        if first > 0:
+            self.numbers.insertWidget(0, QLabel("…", self))
+        if first + 5 < pages:
+            self.numbers.addWidget(QLabel("…", self))
 
 
 class RecordDetail(QFrame):
@@ -306,33 +255,29 @@ class RecordDetail(QFrame):
         styled(
             self,
             """
-            QFrame#recordDetail { background: @surface; border: 1px solid @outline;
-                border-radius: 8px; }
-            QLabel { background: transparent; color: @text; font-size: @fs_small; }
+            QFrame#recordDetail { background: @surface; border: 1px solid @border;
+                border-radius: 10px; }
+            QLabel { background: transparent; color: @ink; font-size: @fs_body; }
             QLabel[role="title"] { font-size: @fs_heading; font-weight: 600; }
-            QLabel[role="code"] { background: @primary_container; color: @on_primary;
-                border-radius: 4px; padding: 1px 6px; font-family: @mono;
-                font-weight: 700; font-size: @fs_tiny; }
-            QLabel[role="group"] { color: @muted; font-size: @fs_tiny; font-weight: 700; }
-            QLabel[role="key"] { color: @muted; font-size: @fs_small; }
-            QLabel[role="value"] { font-weight: 600; font-size: @fs_small; }
-            QLabel[role="hint"] { background: @surface_container; color: @primary;
-                border-radius: 4px; padding: 0 6px; font-size: @fs_tiny; font-weight: 500; }
-            QLabel[role="hint"][overdue="true"] { background: #fee2e2; color: @error; }
-            QLabel[role="notes"] { background: @surface_low; border: 1px solid @outline;
-                border-radius: 4px; padding: 8px; font-size: @fs_small; }
-            QLabel[role="empty"] { color: @muted; }
-            QFrame[role="card"] { background: @surface_faint; border: 1px solid @outline_soft;
-                border-radius: 8px; }
-            QFrame[role="rule"] { background: @outline_soft; max-height: 1px; border: none; }
+            QLabel[role="code"] { color: @text_secondary; font-family: @mono;
+                font-size: @fs_mono; }
+            QLabel[role="name"] { font-size: @fs_heading; font-weight: 600; }
+            QLabel[role="group"] { font-size: @fs_heading; font-weight: 600; }
+            QLabel[role="key"] { color: @text_secondary; font-size: @fs_small; }
+            QLabel[role="value"] { font-size: @fs_body; }
+            QLabel[role="value"][overdue="true"] { color: @danger; }
+            QLabel[role="empty"] { color: @text_secondary; }
+            QFrame[role="rule"] { background: @border_subtle; max-height: 1px;
+                border: none; }
             QWidget#detailBody, QScrollArea { background: transparent; border: none; }
             QPushButton#closeDetail { background: transparent; border: none;
                 border-radius: 4px; }
-            QPushButton#closeDetail:hover { background: @surface_container; }
+            QPushButton#closeDetail:hover { background: @hover; }
+            QPushButton#closeDetail:focus { border: 1px solid @accent; }
             """,
         )
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(14, 12, 14, 12)
+        outer.setContentsMargins(16, 12, 16, 12)
         outer.setSpacing(10)
 
         header = QHBoxLayout()
@@ -350,10 +295,29 @@ class RecordDetail(QFrame):
         self.close_button.setToolTip("Đóng chi tiết")
         self.close_button.clicked.connect(self.closed.emit)
         header.addWidget(title)
-        header.addWidget(self.code)
         header.addStretch()
         header.addWidget(self.close_button)
         outer.addLayout(header)
+
+        # Who it is, its status and the everyday actions.
+        self.summary = QWidget(self)
+        self.summary.setObjectName("detailBody")
+        summary = QVBoxLayout(self.summary)
+        summary.setContentsMargins(0, 0, 0, 0)
+        summary.setSpacing(4)
+        self.name = QLabel(self.summary)
+        self.name.setProperty("role", "name")
+        self.name.setWordWrap(True)
+        self.status = OutlineChip("", "neutral", self.summary)
+        summary.addWidget(self.code)
+        summary.addWidget(self.name)
+        summary.addSpacing(2)
+        summary.addWidget(self.status, 0, Qt.AlignmentFlag.AlignLeft)
+        self.actions = QHBoxLayout()
+        self.actions.setSpacing(8)
+        self.actions.setContentsMargins(0, 8, 0, 0)
+        summary.addLayout(self.actions)
+        outer.addWidget(self.summary)
         rule = QFrame(self)
         rule.setProperty("role", "rule")
         outer.addWidget(rule)
@@ -373,11 +337,11 @@ class RecordDetail(QFrame):
         body = QWidget()
         body.setObjectName("detailBody")
         self.body = QVBoxLayout(body)
-        self.body.setContentsMargins(0, 0, 4, 0)
-        self.body.setSpacing(6)
+        self.body.setContentsMargins(0, 4, 12, 4)
+        self.body.setSpacing(12)
         self.values = {}
         self._group(
-            "1. THÔNG TIN HỒ SƠ",
+            "Thông tin người nộp",
             [
                 ("applicant_name", "Họ và tên"),
                 ("phone", "Số điện thoại"),
@@ -385,7 +349,7 @@ class RecordDetail(QFrame):
             ],
         )
         self._group(
-            "2. QUY TRÌNH & THỜI GIAN XỬ LÝ",
+            "Quy trình và thời gian",
             [
                 ("received_at", "Ngày tiếp nhận"),
                 ("deadline", "Hạn xử lý"),
@@ -393,24 +357,17 @@ class RecordDetail(QFrame):
                 ("handover_at", "Thời gian giao nhận"),
             ],
         )
-        results = self._group(
-            "3. KẾT QUẢ & TÌNH TRẠNG",
+        self._group(
+            "Tình trạng và giao nhận",
             [
-                ("status", "Trạng thái hồ sơ"),
                 ("drawing_stamp_status", "Bản vẽ đóng dấu"),
                 ("permit_stamp_status", "Giấy phép đóng dấu"),
                 ("signature_status", "Chữ ký"),
                 ("recipient_name", "Người ký nhận"),
+                ("notes", "Ghi chú"),
             ],
         )
-        notes_key = QLabel("Ghi chú", body)
-        notes_key.setProperty("role", "key")
-        self.notes = QLabel(body)
-        self.notes.setProperty("role", "notes")
-        self.notes.setWordWrap(True)
-        self.notes.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        results.addWidget(notes_key, results.rowCount(), 0, 1, 2)
-        results.addWidget(self.notes, results.rowCount(), 0, 1, 2)
+        self.notes = self.values["notes"]
         self.body.addStretch()
         self.scroll.setWidget(body)
         outer.addWidget(self.scroll, 1)
@@ -418,65 +375,55 @@ class RecordDetail(QFrame):
         footer_rule = QFrame(self)
         footer_rule.setProperty("role", "rule")
         outer.addWidget(footer_rule)
-        self.actions = QHBoxLayout()
-        self.actions.setSpacing(8)
-        outer.addLayout(self.actions)
+        self.footer = QHBoxLayout()
+        outer.addLayout(self.footer)
         self.show_record(None)
 
     def _group(self, title, rows):
+        if self.body.count():
+            rule = QFrame()
+            rule.setProperty("role", "rule")
+            self.body.addSpacing(4)
+            self.body.addWidget(rule)
         heading = QLabel(title)
         heading.setProperty("role", "group")
-        card = QFrame()
-        card.setProperty("role", "card")
-        grid = QGridLayout(card)
-        grid.setContentsMargins(10, 8, 10, 8)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(7)
-        grid.setColumnStretch(1, 1)
-        line = 0
+        self.body.addWidget(heading)
         for name, label in rows:
-            key = QLabel(label, card)
+            pair = QVBoxLayout()
+            pair.setSpacing(1)
+            key = QLabel(label)
             key.setProperty("role", "key")
-            value = QLabel(card)
+            value = QLabel()
             value.setProperty("role", "value")
             value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            if name == "address":
-                # Long addresses read as a block under their label (as in the design).
-                value.setWordWrap(True)
-                grid.addWidget(key, line, 0, 1, 2)
-                grid.addWidget(value, line + 1, 0, 1, 2)
-                line += 2
-                self.values[name] = value
-                continue
-            value.setAlignment(
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-            )
-            value.setWordWrap(name not in ("deadline", "status"))
-            holder = QHBoxLayout()
-            holder.setSpacing(6)
-            holder.addStretch()
-            # The status badge hugs its text; other values take the free width.
-            holder.addWidget(value, 0 if name == "status" else 1)
+            value.setWordWrap(True)
+            value.setTextFormat(Qt.TextFormat.PlainText)
+            pair.addWidget(key)
             if name == "deadline":
-                self.deadline_hint = QLabel(card)
-                self.deadline_hint.setProperty("role", "hint")
-                holder.addWidget(self.deadline_hint)
-            grid.addWidget(key, line, 0)
-            grid.addLayout(holder, line, 1)
-            line += 1
+                line = QHBoxLayout()
+                line.setSpacing(8)
+                value.setWordWrap(False)
+                self.deadline_hint = OutlineChip("", "neutral")
+                line.addWidget(value)
+                line.addWidget(self.deadline_hint)
+                line.addStretch()
+                pair.addLayout(line)
+            else:
+                pair.addWidget(value)
             self.values[name] = value
-        self.body.addSpacing(4)
-        self.body.addWidget(heading)
-        self.body.addWidget(card)
-        return grid
+            self.body.addLayout(pair)
 
     def add_action(self, button, stretch=0):
         self.actions.addWidget(button, stretch)
 
+    def add_danger(self, button):
+        """Delete sits apart from the everyday actions, at the bottom."""
+        self.footer.addWidget(button)
+
     def show_record(self, record):
         self.empty.setVisible(record is None)
         self.scroll.setVisible(record is not None)
-        self.code.setVisible(record is not None)
+        self.summary.setVisible(record is not None)
         self.close_button.setVisible(record is not None)
         if record is None:
             return
@@ -491,21 +438,16 @@ class RecordDetail(QFrame):
             "deadline": deadline,
             "return_appointment_date": data.return_appointment_date,
             "handover_at": data.handover_at,
-            "status": status_text(data.status),
             "drawing_stamp_status": "Có" if data.drawing_stamp_status else "Chưa",
             "permit_stamp_status": "Có" if data.permit_stamp_status else "Chưa",
             "signature_status": "Đã ký" if data.signature_status else "Chưa ký",
             "recipient_name": data.recipient_name,
+            "notes": data.notes or "Không có ghi chú.",
         }
         for name, text in texts.items():
             self.values[name].setText(text or "—")
-        styled(self.values["status"], badge_qss(data.status))
-        self.values["deadline"].setStyleSheet(
-            f"color: {COLORS['error']};" if overdue else ""
-        )
-        self.deadline_hint.setText(f"({hint})" if hint else "")
+        self.name.setText(data.applicant_name)
+        self.status.set(data.status.value, STATUS_TONES[data.status])
+        refresh_style(self.values["deadline"], overdue=overdue)
+        self.deadline_hint.set(hint, "danger" if overdue else "warning")
         self.deadline_hint.setVisible(bool(hint))
-        self.deadline_hint.setProperty("overdue", overdue)
-        self.deadline_hint.style().unpolish(self.deadline_hint)
-        self.deadline_hint.style().polish(self.deadline_hint)
-        self.notes.setText(data.notes or "Không có ghi chú.")
