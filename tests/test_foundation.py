@@ -12,7 +12,7 @@ import pytest
 from xaydungso.core.config import AppSettings
 
 
-def run_python(source: str) -> subprocess.CompletedProcess[str]:
+def run_python(source: str, timeout: int = 30) -> subprocess.CompletedProcess[str]:
     with tempfile.TemporaryDirectory() as data_directory:
         result = subprocess.run(
             [sys.executable, "-c", textwrap.dedent(source)],
@@ -25,7 +25,7 @@ def run_python(source: str) -> subprocess.CompletedProcess[str]:
             },
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=timeout,
         )
     assert result.returncode == 0, result.stdout + result.stderr
     return result
@@ -90,7 +90,7 @@ def test_main_opens_dashboard_and_closes_cleanly() -> None:
             assert (data_directory() / "xaydungso.sqlite3").is_file()
             assert isinstance(window, FluentWindow)
             assert window.windowTitle() == AppSettings().window_title
-            assert window.stackedWidget.count() == 5  # 4 sidebar pages + Cấu hình mẫu
+            assert window.stackedWidget.count() == 6  # 5 sidebar pages + Cấu hình mẫu
             assert window.stackedWidget.currentWidget() is window.dashboard_page
             assert not window.isMicaEffectEnabled()
             assert window.backgroundColor.name() == '#ffffff'

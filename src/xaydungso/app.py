@@ -8,7 +8,9 @@ from PyQt6 import sip
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
+from xaydungso.application.coordinate_extraction import CoordinateExtractionService
 from xaydungso.application.dashboard import Dashboard
+from xaydungso.application.maps import MapService
 from xaydungso.application.records import Records
 from xaydungso.application.reminders import Reminders
 from xaydungso.application.settings import Settings
@@ -19,6 +21,8 @@ from xaydungso.core.paths import data_directory, template_path
 from xaydungso.infrastructure.dashboard import SqliteDashboard
 from xaydungso.infrastructure.database import Database
 from xaydungso.infrastructure.diagnostics import SqliteDiagnostics
+from xaydungso.infrastructure.image_tools import LazyImageTools
+from xaydungso.infrastructure.maps import SqliteMaps
 from xaydungso.infrastructure.notifications import TelegramNotification
 from xaydungso.infrastructure.preferences import FilePreferences
 from xaydungso.infrastructure.records import SqliteRecords
@@ -45,6 +49,13 @@ def check_telegram(token, chat):
     channel = TelegramNotification(token, chat)
     message = channel.validate_connection()
     return message, channel.chat_name
+
+
+def autocad():
+    # Loaded on first use: COM is not needed to start the application.
+    from xaydungso.infrastructure.autocad import AutoCADService
+
+    return AutoCADService()
 
 
 def main() -> int:
@@ -101,6 +112,7 @@ def main() -> int:
             logger.info("Reminder worker added to Windows startup")
     except RuntimeError:
         logger.warning("Could not add the reminder worker to Windows startup")
+    maps = MapService(SqliteMaps(database), autocad)
     window = MainWindow(
         settings,
         records,
@@ -112,6 +124,8 @@ def main() -> int:
         Templates(SqliteTemplates(database)),
         SqliteDiagnostics(database),
         startup,
+        maps=maps,
+        extraction=CoordinateExtractionService(LazyImageTools(), maps, autocad),
     )
     set_taskbar_identity(window)  # Taskbar shows the app logo, not Python's.
     window.show()

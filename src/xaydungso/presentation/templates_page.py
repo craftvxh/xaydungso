@@ -398,6 +398,7 @@ class TemplatesPage(QWidget):
         setCustomStyleSheet(self.delete_button, danger, danger)
         self.error = QLabel(footer)
         self.error.setObjectName("tplError")
+        self.feedback = self.error  # Where MainWindow says why it cannot close.
         self.error.setWordWrap(True)
         self.revert_button = PushButton("Hủy thay đổi", footer)
         self.save_button = PrimaryPushButton(Icon.ACCEPT, "Lưu mẫu", footer)
