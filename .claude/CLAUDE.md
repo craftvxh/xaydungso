@@ -1,7 +1,8 @@
 # Xây Dựng Số — Claude Code Instructions
 
-**Windows-only** (10/11), local-first, single-user desktop app (no Linux/macOS code paths): **Dashboard, record management, reminders
-and one-way Excel export** per the approved specifications in `.claude/docs/`.
+**Windows-only** (10/11), local-first, single-user desktop app (no Linux/macOS code paths): **Dashboard, record management, reminders,
+one-way Excel export, construction calculator, and coordinate extraction with DWG maps and AutoCAD** per the approved
+specifications in `.claude/docs/`.
 Stack: Python 3.12 · PyQt6 · PyQt6-Fluent-Widgets · SQLite · uv · pytest · Ruff.
 
 ## Non-negotiable rules
@@ -34,6 +35,8 @@ Stack: Python 3.12 · PyQt6 · PyQt6-Fluent-Widgets · SQLite · uv · pytest ·
 | SQLite → Excel export | `excel.md` |
 | Reminders and notification templates | `reminders.md` |
 | Settings | `settings.md` |
+| Construction calculator (Tính toán) | `calculator.md` |
+| Coordinate extraction, DWG maps, AutoCAD | `coordinates.md` |
 | Index, maintenance rules, roadmap/scope | `README.md` |
 
 Superseded decisions and verification status: end of `.claude/docs/README.md` — do not revert
@@ -50,6 +53,8 @@ them because of older history. Session log/handoff: `.claude/process.md`.
 
 ## Current restrictions
 
-Word generation and construction-specific calculations stay deferred until their templates and
-rules are approved. Native Windows packaging and notification behaviour must be verified on
+Word generation stays deferred until its templates are approved. Calculations beyond the approved
+`tinhtoan` rules (`calculator.md`) also stay deferred; that module does not persist inputs or results.
+Coordinate extraction never saves into a DWG and never corrects recognized digits (`coordinates.md`).
+Native Windows packaging, notification behaviour and AutoCAD integration must be verified on
 Windows before claiming acceptance.

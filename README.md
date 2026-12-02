@@ -3,10 +3,11 @@
 Ứng dụng desktop Windows giúp một người quản lý hồ sơ xây dựng, theo dõi hạn xử lý, nhắc việc
 qua Telegram / Windows và ghi sổ theo dõi Excel. Chạy cục bộ, không cần máy chủ hay đăng nhập.
 
-> **Trạng thái:** Đã có Tổng quan, Quản lý hồ sơ, Nhắc nhở (kèm mẫu thông báo), Cài đặt và ghi
-> sổ Excel. Kiểm thử tự động đạt trên Windows. Chưa nghiệm thu: gửi Telegram/popup Windows thật
-> với cấu hình chính, khóa file bằng Microsoft Excel thật, bản đóng gói `.exe`.
-> Tạo văn bản Word và tính toán xây dựng chuyên ngành đang hoãn.
+> **Trạng thái:** Đã có Tổng quan, Quản lý hồ sơ, Nhắc nhở (kèm mẫu thông báo), Cài đặt, ghi
+> sổ Excel, Tính toán và Trích xuất tọa độ. Kiểm thử tự động đạt trên Windows. Chưa nghiệm thu:
+> gửi Telegram/popup Windows thật với cấu hình chính, khóa file bằng Microsoft Excel thật, trích
+> xuất tọa độ với ảnh và bản đồ DWG thật, bộ cài trên máy Windows sạch.
+> Tạo văn bản Word đang hoãn.
 
 ## Chức năng
 

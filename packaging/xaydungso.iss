@@ -2,7 +2,7 @@
 ; Build trước:  uv run python packaging/build_windows.py
 ; Biên dịch:    ISCC.exe packaging\xaydungso.iss
 #define AppName "Xây Dựng Số"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppExe "XayDungSo.exe"
 ; Bản thử: ISCC.exe /DDist=..\dist\ce packaging\xaydungso.iss
 #ifndef Dist
