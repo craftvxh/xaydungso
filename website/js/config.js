@@ -14,7 +14,7 @@
  * Nút tải trong index.html cũng có sẵn href tới đúng link này (chạy được cả khi không có JS
  * hoặc trình duyệt còn giữ bản cũ của tệp này). Đổi tên tệp thì sửa cả ở đó.
  * Mỗi lần sửa tệp này, main.js hoặc css/style.css: tăng số ?v=… ở thẻ <link> CSS và hai thẻ
- * <script> trong CẢ index.html và cai-dat.html để trình duyệt tải bản mới thay vì bản đã lưu.
+ * <script> trong index.html để trình duyệt tải bản mới thay vì bản đã lưu.
  */
 window.XDS_CONFIG = {
   REPO: 'craftvxh/xaydungso',

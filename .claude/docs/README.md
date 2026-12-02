@@ -17,7 +17,7 @@ kiểm chứng.
 | [coordinates.md](coordinates.md) | Trích xuất tọa độ và quản lý bản đồ DWG: kế hoạch, kết quả, hướng dẫn sử dụng |
 | [calculator.md](calculator.md) | Tính toán: mật độ, diện tích, hệ số sử dụng đất, chiều cao; quy tắc chưa chốt |
 
-Trang tải xuống tĩnh (GitHub Pages): `website/` (`index.html`, `cai-dat.html` hướng dẫn cài đặt) — sửa tên tệp phát hành trong `website/js/config.js`; triển khai bằng `.github/workflows/deploy-website.yml`.
+Trang tải xuống tĩnh (GitHub Pages): `website/` (một trang `index.html`, có mục `#cai-dat` hướng dẫn cài đặt) — sửa tên tệp phát hành trong `website/js/config.js`; triển khai bằng `.github/workflows/deploy-website.yml`.
 
 Mẫu sổ làm việc: [`templates/so_theo_doi.xlsx`](../../templates/so_theo_doi.xlsx)
 (cũng là file làm việc mặc định của ứng dụng — giữ nguyên đường dẫn này).
