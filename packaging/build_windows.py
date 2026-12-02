@@ -45,10 +45,19 @@ def main() -> None:
             "win32com.client",
             "--hidden-import",
             "pythoncom",
+            # Hướng dẫn viewer: PDFium DLL and its version files.
+            "--collect-binaries",
+            "pypdfium2_raw",
+            "--collect-data",
+            "pypdfium2_raw",
+            "--collect-data",
+            "pypdfium2",
             # Absolute sources: --specpath build makes relative ones resolve
             # against build/, not the project root.
             "--add-data",
-            f"{root / 'docs/modules/excel/templates/so_theo_doi.xlsx'};templates",
+            f"{root / 'templates/so_theo_doi.xlsx'};templates",
+            "--add-data",
+            f"{root / 'guides'};guides",
             "--add-data",
             f"{root / 'src/xaydungso/presentation/icons'};xaydungso/presentation/icons",
             "--add-data",

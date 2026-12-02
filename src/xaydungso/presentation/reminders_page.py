@@ -32,6 +32,7 @@ from xaydungso.domain.reminders import LOCAL_ZONE
 from xaydungso.presentation.components import (
     DotStatus,
     EmptyState,
+    FeedbackLabel,
     OutlineChip,
     PageHeader,
     StatCard,
@@ -48,6 +49,9 @@ from xaydungso.presentation.record_widgets import (
 from xaydungso.presentation.reminder_dialog import ReminderDialog
 from xaydungso.presentation.theme import (
     COLORS,
+    ITEM_SPACING,
+    PAGE_MARGINS,
+    PAGE_SPACING,
     PANEL_GAP,
     qss,
     set_mono,
@@ -79,23 +83,23 @@ STATE_COLOURS = {
 }
 
 SHEET = """
-QWidget#reminders { background: @bg; }
+QWidget#reminders { background: transparent; }
 QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QLabel#remHelp { color: @text_secondary; font-size: @fs_small; }
-QFrame#remToolbar, QFrame#remCard { background: @surface;
-    border: 1px solid @border; border-radius: 8px; }
+QFrame#remCard { background: @surface;
+    border: 1px solid @border; border-radius: @r_panel; }
 QLabel#remCount { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="main"] { font-size: @fs_body; font-weight: 600; }
 QLabel[role="sub"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="main"][mono="true"], QLabel[role="sub"][mono="true"] {
     font-size: @fs_mono; }
 QFrame#remFooter { background: @table_header; border: none;
-    border-top: 1px solid @border_subtle; border-bottom-left-radius: 8px;
-    border-bottom-right-radius: 8px; }
+    border-top: 1px solid @border_subtle; border-bottom-left-radius: @r_panel_in;
+    border-bottom-right-radius: @r_panel_in; }
 QLabel#remFooterText { color: @text_secondary; font-size: @fs_small; }
 QFrame#remBulk { background: @selected; border: none;
-    border-bottom: 1px solid @border_subtle; border-top-left-radius: 8px;
-    border-top-right-radius: 8px; }
+    border-bottom: 1px solid @border_subtle; border-top-left-radius: @r_panel_in;
+    border-top-right-radius: @r_panel_in; }
 QLabel#remBulkText { font-size: @fs_body; font-weight: 600; }
 """
 
@@ -175,14 +179,14 @@ class RemindersPage(QWidget):
         self.newest_first = True
         self.editor = None
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 4, 16, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(*PAGE_MARGINS)
+        layout.setSpacing(PAGE_SPACING)
 
         # Header: title, worker state and actions.
         header = PageHeader(
             "Nhắc nhở",
             Icon.RINGER,
-            "Lịch nhắc theo hạn xử lý, gửi qua Telegram và thông báo Windows",
+            "Quản lý lịch và nội dung thông báo",
             self,
         )
         self.worker_status = DotStatus("", "neutral", header)
@@ -214,16 +218,16 @@ class RemindersPage(QWidget):
             self.stat_values[status] = card.value
         layout.addLayout(stats)
 
-        # Toolbar: search, status filter, sort, count and refresh.
-        toolbar = QFrame(self)
-        toolbar.setObjectName("remToolbar")
+        # Toolbar (bare row on the page): search, status filter, sort, count, refresh.
+        toolbar = QWidget(self)
         bar = QHBoxLayout(toolbar)
-        bar.setContentsMargins(12, 8, 12, 8)
-        bar.setSpacing(10)
+        bar.setContentsMargins(0, 0, 0, 0)
+        bar.setSpacing(ITEM_SPACING)
         self.search = SearchLineEdit(toolbar)
         self.search.setPlaceholderText("Tìm kiếm lời nhắc, mã hồ sơ, họ tên...")
-        self.search.setMinimumWidth(260)
-        self.search.setMaximumWidth(340)
+        self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(280)
+        self.search.setMaximumWidth(420)
         self.status_filter = ComboBox(toolbar)
         self.status_filter.addItems(self.STATUS_FILTERS)
         self.sort_button = PushButton(Icon.SCROLL, "Mới nhất", toolbar)
@@ -250,7 +254,7 @@ class RemindersPage(QWidget):
         self.bulk_bar.setObjectName("remBulk")
         bulk = QHBoxLayout(self.bulk_bar)
         bulk.setContentsMargins(12, 5, 8, 5)
-        bulk.setSpacing(6)
+        bulk.setSpacing(8)
         self.bulk_text = QLabel(self.bulk_bar)
         self.bulk_text.setObjectName("remBulkText")
         self.bulk_delete_button = TransparentPushButton(
@@ -296,7 +300,7 @@ class RemindersPage(QWidget):
         foot.addWidget(self.pager)
         card_box.addWidget(footer)
         layout.addWidget(card, 1)
-        self.feedback = QLabel(self)
+        self.feedback = FeedbackLabel(self)
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
 
@@ -324,12 +328,16 @@ class RemindersPage(QWidget):
         self.check_all.clicked.connect(lambda: self._header_clicked(0))
         self.bulk_delete_button.clicked.connect(self._delete_checked)
         self.bulk_clear_button.clicked.connect(self._clear_checked)
+        # Polls only while shown (MainWindow reloads the page when it is opened).
         self.timer = QTimer(self)
         self.timer.setInterval(5000)
         self.timer.timeout.connect(
-            lambda: self.refresh() if not self.runner.busy else None
+            lambda: (
+                self.refresh() if self.isVisible() and not self.runner.busy else None
+            )
         )
         self.timer.start()
+        self.shown_data = None  # Last data put in the table.
         self.refresh()
 
     def _table(self, parent):
@@ -339,7 +347,7 @@ class RemindersPage(QWidget):
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        minimal_table(table, row=54, inset=12)  # Two text lines per cell.
+        minimal_table(table, row=56, inset=12)  # Two text lines per cell.
         header = table.horizontalHeader()
         for column, (_, width) in enumerate(self.COLUMNS):
             if width:
@@ -369,7 +377,11 @@ class RemindersPage(QWidget):
                 counts[status] += 1
         for status, value in self.stat_values.items():
             value.setText(str(counts[status]))
-        self._show()
+        # Rebuilding the rows (cell widgets) costs ~140 ms; skip it when the
+        # poll brings back exactly what the table already shows.
+        if loaded != self.shown_data:
+            self.shown_data = loaded
+            self._show()
         try:
             running = self.background.running()
             self.worker_status.set(
@@ -544,8 +556,9 @@ class RemindersPage(QWidget):
     def _actions(self, reminder, status):
         cell = styled(QWidget(), "QWidget { background: transparent; }")
         box = QHBoxLayout(cell)
-        box.setContentsMargins(8, 0, 8, 0)
-        box.setSpacing(2)
+        # 28px buttons with a 14px icon (7px in): 5 + 7 = the 12px heading inset.
+        box.setContentsMargins(5, 0, 8, 0)
+        box.setSpacing(4)
         editable = status in (PENDING, FAILED) and not any(
             reminder["deliveries"][key]["state"] in ("sent", "sending")
             for key, _ in CHANNELS
@@ -558,6 +571,7 @@ class RemindersPage(QWidget):
             button = TransparentToolButton(icon, cell)
             style_button(button, "tertiary", compact=True)
             button.setIconSize(QSize(14, 14))
+            button.setFixedSize(28, 28)
             button.setToolTip(tip if enabled else f"{tip} (không khả dụng)")
             button.setEnabled(enabled)
             button.clicked.connect(lambda _, r=reminder, a=action: a(reminder=r))

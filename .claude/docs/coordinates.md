@@ -270,7 +270,8 @@ sạch không có Python/VC++, ảnh thật, DWG thật, AutoCAD chưa cài (ch�
 
 1. **Quản lý bản đồ** → *Thêm bản đồ*: chọn file DWG, đặt tên; *Đặt mặc định* nếu muốn.
 2. **Trích xuất tọa độ**: kéo thả, *Chọn ảnh* hoặc Ctrl+V. Ảnh nằm ngang thì *Xoay 90°*; ảnh có nhiều bảng thì kéo chuột
-   chọn vùng bảng tọa độ.
+   chọn vùng bảng tọa độ. *Xóa ảnh* (cạnh *Dán ảnh*) bỏ ảnh đang mở cùng kết quả của nó (hỏi trước nếu đã có tọa độ);
+   file ảnh không bị xóa.
 3. *Trích xuất*, rồi đối chiếu từng số. Ô vàng là nghi vấn, ô đỏ là lỗi; rê chuột xem lý do, nhấp đúp để sửa.
 4. Đánh dấu *Tôi đã đối chiếu…*, chọn bản đồ, *Mở AutoCAD*. Bản đồ mở chỉ đọc và không bao giờ tự lưu; nếu bản đồ đang
    mở sẵn thì đường vẽ nằm trong bản vẽ đó, đừng lưu nếu không muốn giữ.

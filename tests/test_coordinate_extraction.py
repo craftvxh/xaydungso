@@ -483,6 +483,18 @@ answers[:] = [1]
 tab.rotate_button.click()
 assert tab.image.shape == (300, 200, 3) and tab.table.points == []
 assert tab.state is State.LOADED
+
+# Xóa ảnh: back to no image; with coordinates shown it asks first.
+tab.extract(); idle()
+assert tab.table.points and tab.remove_image_button.isEnabled()
+answers[:] = [0]
+tab.remove_image_button.click()
+assert tab.image is not None and tab.table.points  # Kept.
+answers[:] = [1]
+tab.remove_image_button.click()
+assert tab.image is None and tab.table.points == [] and view.pixmap is None
+assert tab.state is State.IDLE and not tab.remove_image_button.isEnabled()
+assert not tab.extract_button.isEnabled() and tab.paste_button.isEnabled()
 done()
 """
     )

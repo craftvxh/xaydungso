@@ -271,17 +271,17 @@ host.resize(400, 300)
 host.show()
 QTest.qWait(50)
 assert not table.showGrid() and not table.alternatingRowColors()
-assert table.horizontalHeader().height() == 38 and table.rowHeight(0) == 36
+assert table.horizontalHeader().height() == 40 and table.rowHeight(0) == 44
 image = table.viewport().grab().toImage()
 edge = table.columnViewportPosition(1)
-middle = [image.pixelColor(x, 18).name() for x in range(edge - 3, edge + 3)]
+middle = [image.pixelColor(x, 22).name() for x in range(edge - 3, edge + 3)]
 assert set(middle) == {COLORS['surface']}, middle  # No column line.
-assert image.pixelColor(edge, 35).name() == COLORS['border_subtle']
+assert image.pixelColor(edge, 43).name() == COLORS['border_subtle']
 table.selectRow(1)
 QTest.qWait(20)
 image = table.viewport().grab().toImage()
-assert image.pixelColor(edge, 36 + 18).name() == COLORS['selected']
-assert image.pixelColor(edge, 18).name() == COLORS['surface']
+assert image.pixelColor(edge, 44 + 22).name() == COLORS['selected']
+assert image.pixelColor(edge, 22).name() == COLORS['surface']
 sip.delete(host)
 """
     )
@@ -316,15 +316,13 @@ bar = StatusFilter()
 bar.set_counts([128, 24, 104])
 assert [bar.text(i) for i in range(3)] == [
     'Tất cả  128', 'Chưa hoàn thành  24', 'Đã hoàn thành  104']
+assert bar.items[1].text == 'Chưa hoàn thành (24)'  # Compact dropdown.
 changes = []
 bar.currentIndexChanged.connect(changes.append)
 bar.show()
-bar.buttons[2].setFocus()
-QTest.keyClick(bar.buttons[2], Qt.Key.Key_Space)
-assert changes == [2] and bar.buttons[2].isChecked()
-image = bar.buttons[2].grab().toImage()
-assert image.pixelColor(5, 18).name() == COLORS['primary']
-assert all(button.height() == 36 for button in bar.buttons)
+bar.setCurrentIndex(2)
+assert changes == [2] and bar.status().value == 'Đã hoàn thành'
+assert bar.height() == 36
 sip.delete(bar)
 """
     )
@@ -369,7 +367,7 @@ sip.delete(window)
     )
 
 
-def test_calculator_highlights_two_results_and_keeps_the_copied_labels():
+def test_calculator_highlights_four_results_and_keeps_the_copied_labels():
     run_python(
         SETUP
         + """
@@ -380,7 +378,9 @@ from xaydungso.presentation.calculator_page import CalculatorPage
 page = CalculatorPage()
 assert list(page.values) == [name for name, _, _ in ROWS]  # All eight, in order.
 large = [n for n, v in page.values.items() if v.property('role') == 'metricValue']
-assert large == ['floor_area_ratio', 'building_density']
+assert large == ['total_floor_area', 'floor_area_ratio', 'building_density',
+                 'total_height']  # Cards; the other four are key-value lines.
+assert 'Thông số chung' in [l.text() for l in page.findChildren(QLabel)]
 texts = [label.text() for label in page.findChildren(QLabel)]
 assert 'SỐ TẦNG TRONG NHÓM' in texts
 assert 'Tổng số tầng' in texts and 'Chiều cao công trình' in texts

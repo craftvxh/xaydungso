@@ -159,3 +159,32 @@ assert shown() == EXPECTED
 """
         + END
     )
+
+
+def test_vertical_workspace_grows_with_floors_and_wraps_cards():
+    run_python(
+        SETUP
+        + """
+QTest.qWait(50)
+cards = page.metric_cards
+assert page.metric_columns == 4 and len({c.y() for c in cards}) == 1
+assert page.floor_total.text() == 'Tổng: 1 tầng'
+before = page.floor_list.height()
+gap = page.add_button.y() - page.floor_list.geometry().bottom()
+fill_acceptance()
+enter(page.rows[1].quantity, '2')
+QTest.qWait(50)
+assert page.floor_total.text() == 'Tổng: 3 tầng'
+assert page.floor_list.height() == 2 * before  # No inner scroll: rows add height.
+assert page.add_button.y() - page.floor_list.geometry().bottom() == gap
+assert page.land.y() == page.roof.y() == page.base.y()  # One row of inputs.
+module.METRIC_WRAP_WIDTH = 1000  # Offscreen fonts are wide: test the switch only.
+page.resize(900, 740)
+QTest.qWait(50)
+assert page.metric_columns == 2 and len({c.y() for c in cards}) == 2
+page.resize(1060, 740)
+QTest.qWait(50)
+assert page.metric_columns == 4
+"""
+        + END
+    )

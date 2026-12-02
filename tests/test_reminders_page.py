@@ -54,21 +54,29 @@ def test_reminder_dialog_template_preview_and_value():
         ]
         dialog = ReminderDialog([record], record=record, templates=templates)
         assert dialog.template.currentText() == 'Ngắn gọn  (Mặc định)'
-        assert dialog.title.text() == 'Hồ sơ HS-089 — Nguyễn Văn Hùng'
+        assert dialog.message() == 'Hồ sơ HS-089 — Nguyễn Văn Hùng'
+        assert not hasattr(dialog, 'title') and not hasattr(dialog, 'message_text')
+        assert dialog.template.count() == 2  # No free-text option.
         assert dialog.duration.presets.currentText() == 'Trước 24 giờ'
+        labels = [dialog.duration.presets.itemText(i) for i in range(dialog.duration.presets.count())]
+        assert labels[2:] == ['Trước 30 phút', 'Trước 1 giờ', 'Trước 2 giờ', 'Trước 4 giờ',
+                              'Trước 8 giờ', 'Trước 12 giờ', 'Trước 24 giờ', 'Trước 2 ngày',
+                              'Trước 3 ngày', 'Trước 1 tuần']
+        dialog.duration.presets.setCurrentIndex(labels.index('Trước 1 tuần'))
+        assert dialog.duration.value(True) == 604800
+        assert dialog.notify_time.text() == '13/11/2099 14:30'
+        dialog.duration.presets.setCurrentIndex(labels.index('Trước 24 giờ'))
         assert not dialog.duration.seconds.isVisibleTo(dialog)
         assert dialog.notify_time.text() == '19/11/2099 14:30'
         assert dialog.notify_chip.text() == 'Hợp lệ'
         dialog.template.setCurrentIndex(1)
-        assert dialog.title.text() == 'Hồ sơ HS-089 sắp đến hạn xử lý.' + chr(10) + 'Hạn: 20/11/2099 14:30'
-        assert 'sắp đến hạn xử lý' in dialog.message_text.text()
+        assert dialog.message() == 'Hồ sơ HS-089 sắp đến hạn xử lý.' + chr(10) + 'Hạn: 20/11/2099 14:30'
         from PyQt6.QtCore import QDateTime
         dialog.deadline.setDateTime(QDateTime.fromString('2099-11-21 09:00', 'yyyy-MM-dd HH:mm'))
-        assert dialog.title.text().endswith('Hạn: 21/11/2099 09:00')  # Follows deadline.
-        dialog.title.setText('Tự sửa nội dung')
-        dialog.deadline.setDateTime(QDateTime.fromString('2099-11-20 14:30', 'yyyy-MM-dd HH:mm'))
-        assert dialog.title.text() == 'Tự sửa nội dung'  # Edited text is kept.
-        assert dialog.message_due.text() == 'Đến hạn: 20/11/2099 14:30:00'
+        assert dialog.message().endswith('Hạn: 21/11/2099 09:00')  # Follows deadline.
+        dialog.link.setCurrentIndex(0)  # Lịch độc lập: record fields show a dash.
+        assert dialog.message() == 'Hồ sơ HS-089 sắp đến hạn xử lý.'.replace('HS-089', '—') + chr(10) + 'Hạn: 21/11/2099 09:00'
+        dialog.link.setCurrentIndex(1)
         dialog.duration.presets.setCurrentIndex(0)  # Custom seconds.
         assert dialog.duration.seconds.isVisibleTo(dialog)
         dialog.duration.seconds.setText('abc')
@@ -76,7 +84,17 @@ def test_reminder_dialog_template_preview_and_value():
         dialog.duration.seconds.setText('3600')
         value = dialog.value()
         assert value['record_id'] == 1 and value['lead_seconds'] == 3600
+        assert value['title'] == dialog.message()
         dialog.close()
+        # Editing keeps the saved text unless another template is chosen.
+        old = {'title': 'Nội dung cũ', 'record_id': 1, 'lead_seconds': 3600,
+               'deadline_at': '2099-11-20T07:30:00+00:00'}
+        edit = ReminderDialog([record], reminder=old, templates=templates)
+        assert edit.template.currentText() == 'Giữ nội dung hiện tại'
+        assert edit.message() == 'Nội dung cũ'
+        edit.template.setCurrentIndex(0)
+        assert edit.message() == 'Hồ sơ HS-089 — Nguyễn Văn Hùng'
+        edit.close()
     """)
 
 

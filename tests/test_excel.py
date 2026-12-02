@@ -10,10 +10,7 @@ from xaydungso.domain.records import RecordStatus
 from xaydungso.infrastructure import excel
 from xaydungso.infrastructure.excel import ExcelExportError, export_tracking_snapshot
 
-TEMPLATE = (
-    Path(__file__).resolve().parents[1]
-    / "docs/modules/excel/templates/so_theo_doi.xlsx"
-)
+TEMPLATE = Path(__file__).resolve().parents[1] / "templates/so_theo_doi.xlsx"
 NS = {"s": excel.NAMESPACE}
 
 

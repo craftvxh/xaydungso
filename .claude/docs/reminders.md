@@ -2,7 +2,7 @@
 
 ## Nhắc nhở — Quy tắc nghiệp vụ
 
-Hướng dẫn chạy/khắc phục sự cố: [operations.md](#nhắc-nhở--vận-hành-và-khắc-phục-sự-cố).
+Hướng dẫn chạy/khắc phục sự cố: [bên dưới](#nhắc-nhở--vận-hành-và-khắc-phục-sự-cố).
 
 ### Tổng quan
 
@@ -18,7 +18,8 @@ Hướng dẫn chạy/khắc phục sự cố: [operations.md](#nhắc-nhở--v�
 ### Giờ gửi
 
 - Hạn xử lý chọn bằng lịch, theo Asia/Ho_Chi_Minh, hiển thị `dd/MM/yyyy HH:mm`.
-- Khoảng báo trước: Trước 10 giây (thử), 1 giờ, 12 giờ, 24 giờ, hoặc tự nhập số giây nguyên
+- Khoảng báo trước: Trước 10 giây (thử), 30 phút, 1/2/4/8/12/24 giờ, 2 ngày, 3 ngày, 1 tuần (thêm theo yêu cầu
+  02/12/2026), hoặc tự nhập số giây nguyên
   dương. Đây là thời gian **trước hạn**, không phải "gửi sau N giây kể từ lúc lưu".
 - `giờ nhắc yêu cầu = hạn xử lý − khoảng báo trước`, trừ theo thời gian thực (kể cả cuối tuần,
   ngày lễ). Ví dụ: hạn 20/11/2026 16:00, báo trước 1 giờ → 20/11/2026 15:00.
@@ -58,8 +59,10 @@ Người dùng duyệt 19/11/2026 (bản Stitch "Cấu hình"):
 - Biến: `{{ma_ho_so}}`, `{{ho_ten}}`, `{{han_xu_ly}}` (`dd/mm/yyyy hh:mm`, theo hạn trong form).
   Biến được thay **khi chọn mẫu trong form lịch nhắc**; lịch lưu nội dung đã thay, worker
   không đổi. Biến không biết được giữ nguyên.
-- Mẫu cần một hồ sơ liên kết để điền biến; lịch độc lập dùng **Tự nhập nội dung**. Khi nội dung
-  vẫn đúng như mẫu vừa điền, đổi hạn xử lý sẽ cập nhật `{{han_xu_ly}}`; người dùng đã sửa thì giữ.
+- Form lịch nhắc **không có ô nhập nội dung và không có phần xem trước** (người dùng yêu cầu 02/12/2026:
+  nội dung đã thiết lập sẵn ở mẫu). Nội dung lưu = mẫu đang chọn điền biến lúc bấm Lưu (theo hồ sơ và
+  hạn trong form). Lịch độc lập: `{{ma_ho_so}}`, `{{ho_ten}}` thành `—`. Sửa lịch: mặc định
+  **Giữ nội dung hiện tại**; chọn mẫu khác thì thay bằng mẫu đó. Không còn **Tự nhập nội dung**.
 - Luôn có đúng một mẫu mặc định (chọn sẵn khi tạo lịch mới). Không xóa hay bỏ mặc định của mẫu
   mặc định — đặt mẫu khác làm mặc định trước. Xóa mẫu là vĩnh viễn, không ảnh hưởng lịch đã tạo.
 - Lưu trong SQLite (`notification_templates`, schema v7); migration tạo sẵn 4 mẫu, mặc định
@@ -87,7 +90,7 @@ Excel chỉ có hạn xử lý ở cột F; không ghi khoảng báo trước ha
 
 ## Nhắc nhở — Vận hành và khắc phục sự cố
 
-Quy tắc: [business-rules.md](#nhắc-nhở--quy-tắc-nghiệp-vụ).
+Quy tắc: [bên trên](#nhắc-nhở--quy-tắc-nghiệp-vụ).
 
 ### Trên giao diện
 
@@ -95,7 +98,7 @@ Quy tắc: [business-rules.md](#nhắc-nhở--quy-tắc-nghiệp-vụ).
 2. Chọn hồ sơ liên quan (hoặc để lịch độc lập), kiểm tra hạn xử lý, chọn khoảng báo trước.
    Muốn thử nhanh: đặt hạn gần hiện tại cộng khoảng báo trước và xem
    **Thời điểm gửi thông báo dự kiến**.
-3. Chọn mẫu thông báo (mặc định chọn sẵn) hoặc tự nhập; xem trước nội dung sẽ gửi → **Lưu lịch nhắc**.
+3. Chọn mẫu thông báo (mặc định chọn sẵn; nội dung lấy từ mẫu, không nhập tay) → **Lưu lịch nhắc**.
 4. Mặc định form bật nhắc nền sau khi lưu. Có thể bật/dừng bằng nút **Bật nhắc nền / Dừng nhắc nền**;
    chip trên tiêu đề cho biết đang chạy hay dừng. Bật thất bại thì lịch vẫn giữ và giao diện báo rõ.
 5. Bảng lịch: tìm kiếm, lọc trạng thái, sắp xếp Mới nhất/Cũ nhất theo giờ gửi, phân trang 14 dòng.
@@ -139,7 +142,8 @@ kích thước, không ghi nội dung hồ sơ hoặc credentials.
 
 ### Telegram
 
-- Nhập **Bot Token** và **Chat ID** tại **Cài đặt → Telegram Bot**, **Kiểm tra kết nối**, rồi **Lưu**.
+- Nhập **Bot Token** tại **Cài đặt → Telegram**; nhắn /start cho bot rồi bấm **Lấy Chat ID** (hoặc tự
+  nhập **Chat ID**), **Kiểm tra**, rồi **Lưu**.
   Token lưu mã hóa DPAPI theo tài khoản Windows, không lưu plaintext trong SQLite/log/repository.
 - Có thể dùng biến môi trường khi để trống cả hai ô trong Cài đặt (cấu hình đã lưu được ưu tiên):
 
@@ -154,7 +158,7 @@ kích thước, không ghi nội dung hồ sơ hoặc credentials.
   Nguồn: [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage).
 
 **Không nhận được tin?** Kiểm tra lần lượt: nhắc nền đang chạy; giờ gửi dự kiến đã tới và nằm
-trong 07:00–23:00; trạng thái kênh Telegram trên bảng; **Kiểm tra kết nối** (Chat ID là người/nhóm
+trong 07:00–23:00; trạng thái kênh Telegram trên bảng; **Kiểm tra** ở Cài đặt (Chat ID là người/nhóm
 nhận, không phải dãy số đầu Bot Token hay ID của bot; đã bấm Start với bot); đã nhấn **Lưu**.
 Gửi thử thành công chưa chứng minh lịch sẽ gửi nếu worker dừng hoặc lịch chưa tới giờ.
 

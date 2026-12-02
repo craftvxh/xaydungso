@@ -1,16 +1,18 @@
 """Trích xuất tọa độ: one page with tabs for extraction and map management."""
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from qfluentwidgets import Pivot, setCustomStyleSheet
 
-from xaydungso.presentation.components import PageHeader
+from xaydungso.presentation.components import FeedbackLabel, PageHeader
 from xaydungso.presentation.extraction_tab import ExtractionTab
 from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.maps_tab import MapsTab
 from xaydungso.presentation.tasks import TaskRunner
 from xaydungso.presentation.theme import (
     CONTROL_HEIGHT,
+    PAGE_MARGINS,
+    PAGE_SPACING,
     qss,
     style_controls,
     styled,
@@ -18,7 +20,7 @@ from xaydungso.presentation.theme import (
 )
 
 SHEET = """
-QWidget#coordinates { background: @bg; }
+QWidget#coordinates { background: transparent; }
 QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QStackedWidget { background: transparent; }
 """
@@ -33,9 +35,16 @@ class CoordinatesPage(QWidget):
         # Own queue: AutoCAD may take a minute and must not block saving records.
         self.runner = TaskRunner(self)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 4, 16, 12)
-        layout.setSpacing(10)
-        layout.addWidget(PageHeader("Trích xuất tọa độ", Icon.SCAN, "", self))
+        layout.setContentsMargins(*PAGE_MARGINS)
+        layout.setSpacing(PAGE_SPACING)
+        layout.addWidget(
+            PageHeader(
+                "Trích xuất tọa độ",
+                Icon.SCAN,
+                "Trích xuất tọa độ từ hình ảnh và mở bản đồ AutoCAD",
+                self,
+            )
+        )
         self.pivot = Pivot(self)
         sheet = qss(
             "PivotItem { color: @text_secondary; background: transparent;"
@@ -48,7 +57,7 @@ class CoordinatesPage(QWidget):
         self.stack = QStackedWidget(self)
         layout.addWidget(self.pivot, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.stack, 1)
-        self.feedback = QLabel(self)
+        self.feedback = FeedbackLabel(self)
         self.feedback.setWordWrap(True)
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.feedback)

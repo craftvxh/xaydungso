@@ -101,12 +101,21 @@ TONES = {
     "danger": ("danger", "danger_surface"),
     "info": ("info", "info_surface"),
 }
-# Logical pixels.
-CONTROL_HEIGHT = 36
-ROW_HEIGHT, HEADER_HEIGHT = 36, 38
-PAGE_MARGINS = (16, 12, 16, 12)
-PANEL_GAP = 10
-SPLITTER_WIDTH = 6
+# Logical pixels on an 8-point grid. Pages and components take every margin,
+# padding and spacing from SPACE (or the named values below), never a literal.
+SPACE = {"xs": 4, "s": 8, "ms": 12, "m": 16, "l": 24, "xl": 32}
+CONTROL_HEIGHT = 36  # Buttons, inputs, combo boxes, toolbar items.
+NAV_ITEM_HEIGHT = 40
+ROW_HEIGHT, HEADER_HEIGHT = 44, 40  # Table rows / table header.
+PAGE_PADDING = SPACE["l"]
+PAGE_MARGINS = (PAGE_PADDING,) * 4  # Every page (left, top, right, bottom).
+PAGE_SPACING = SPACE["m"]  # Header, toolbar, workspace and footer of a page.
+PANEL_GAP = SPACE["m"]  # Between cards and panels.
+PANEL_PADDING = SPACE["m"]  # Inside cards and panels.
+PANEL_SPACING = SPACE["ms"]  # Between blocks inside a panel.
+ITEM_SPACING = SPACE["s"]  # Icon to label, button to button.
+SPLITTER_WIDTH = PANEL_GAP  # Same gap as between other panels.
+DETAIL_WIDTH = 380  # Slide-over detail panel of Quản lý hồ sơ.
 
 # Typography: change the families here to restyle the whole app. One type
 # scale (px) for every page and dialog; QSS uses the @fs_* / @font / @mono
@@ -116,6 +125,7 @@ MONO_FAMILIES = ["Consolas", "Courier New"]
 TYPE = {
     "fs_page": "22px",  # Page titles.
     "fs_heading": "16px",  # Dialog, panel and section titles.
+    "fs_card": "14px",  # Card titles (medium weight).
     "fs_stat": "28px",  # Big numbers on metric cards.
     "fs_body": "13px",  # Labels, table cells, buttons, inputs.
     "fs_small": "12px",  # Muted notes, captions, footers.
@@ -124,7 +134,18 @@ TYPE = {
     "font": ", ".join(f'"{name}"' for name in FONT_FAMILIES),
     "mono": ", ".join(f'"{name}"' for name in MONO_FAMILIES),
 }
-TOKENS = {**COLORS, **TYPE}
+# Corner radii (QSS @r_* tokens; RADII[...] in painted code). A part drawn
+# inside a 1px border uses the "_in" value so its corner follows the border.
+RADII = {
+    "r_dialog": 12,  # Dialog cards, the content panel's top-left corner.
+    "r_dialog_in": 11,
+    "r_panel": 10,  # Every page-level card: panels, tables, toolbars, stats.
+    "r_panel_in": 9,  # Header/footer strips inside a panel.
+    "r_inner": 8,  # Tiles and boxes inside a panel, sidebar items.
+    "r_control": 6,  # Buttons, inputs, tooltips.
+    "r_small": 4,  # Check boxes, tiny tags.
+}
+TOKENS = {**COLORS, **TYPE, **{name: f"{value}px" for name, value in RADII.items()}}
 
 
 def _px(token: str) -> int:
@@ -191,7 +212,10 @@ BUTTONS = {
     # variant: normal, hover, pressed (background), text, border
     "primary": ("primary", "primary_hover", "primary_pressed", "on_primary", ""),
     "secondary": ("surface", "table_header", "hover", "ink", "border"),
-    "tertiary": ("", "hover", "selected", "ink", ""),
+    # Outlined: no fill, a thin border (every plain/transparent button in the pages).
+    "tertiary": ("", "hover", "selected", "ink", "border"),
+    # No fill, no border: only the dialog close (X) button.
+    "ghost": ("", "hover", "selected", "ink", ""),
     "accent": ("accent", "accent_hover", "accent_hover", "on_primary", ""),
     "danger": ("danger", "danger_hover", "danger_pressed", "on_primary", ""),
     "soft": ("danger_surface", "danger_surface", "danger_surface", "danger", ""),
@@ -205,18 +229,20 @@ def button_sheet(kind, variant):
         return COLORS[token] if token else "transparent"
 
     normal, hover, pressed, text, border = BUTTONS[variant]
-    disabled = "transparent" if variant == "tertiary" else COLORS["disabled_bg"]
+    outline = variant in ("tertiary", "ghost")
+    disabled = "transparent" if outline else COLORS["disabled_bg"]
+    disabled_border = COLORS["border_subtle"] if variant == "tertiary" else disabled
     hover_border = COLORS["danger"] if variant == "soft" else colour(border or hover)
     return qss(
         f"{kind} {{ background: {colour(normal)}; color: {colour(text)};"
-        f" border: 1px solid {colour(border or normal)}; border-radius: 6px; }}"
+        f" border: 1px solid {colour(border or normal)}; border-radius: @r_control; }}"
         f" {kind}:hover {{ background: {colour(hover)}; color: {colour(text)};"
         f" border: 1px solid {hover_border}; }}"
         f" {kind}:focus {{ border: 1px solid @accent; }}"
         f" {kind}:pressed {{ background: {colour(pressed)}; color: {colour(text)};"
         f" border: 1px solid {colour(border or pressed)}; }}"
         f" {kind}:disabled {{ background: {disabled}; color: @disabled_text;"
-        f" border: 1px solid {disabled}; }}"
+        f" border: 1px solid {disabled_border}; }}"
     )
 
 
@@ -236,7 +262,7 @@ def style_button(button, variant, *, compact=False):
 def input_sheet(kind):
     return qss(
         f"{kind} {{ background: @surface; color: @ink; border: 1px solid @border;"
-        " border-radius: 6px; placeholder-text-color: @text_placeholder;"
+        " border-radius: @r_control; placeholder-text-color: @text_placeholder;"
         " selection-background-color: @selected; selection-color: @ink; }"
         f" {kind}:hover {{ background: @surface; border: 1px solid @text_placeholder; }}"
         f' {kind}[readOnly="true"] {{ background: @table_header; color: @text_secondary; }}'
@@ -361,7 +387,7 @@ def configure_theme(app: QApplication) -> None:
         "QWidget { background-color: #ffffff; color: #000000; }"
         + qss(
             " QToolTip { background-color: @surface; color: @ink; font-family: @font;"
-            " font-size: @fs_small; border: 1px solid @border; border-radius: 6px;"
+            " font-size: @fs_small; border: 1px solid @border; border-radius: @r_control;"
             " padding: 4px 8px; }"
         )
     )

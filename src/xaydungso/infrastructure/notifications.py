@@ -11,6 +11,26 @@ from xml.etree import ElementTree
 from xaydungso.application.ports import NotificationError
 from xaydungso.infrastructure.preferences import FilePreferences
 
+# Update fields that carry the chat the bot received something in.
+UPDATE_KINDS = (
+    "message",
+    "edited_message",
+    "channel_post",
+    "edited_channel_post",
+    "my_chat_member",
+)
+
+
+def chat_name(chat):
+    """Group/channel title, person's name, @username, or the id."""
+    return (
+        chat.get("title")
+        or " ".join(
+            part for part in (chat.get("first_name"), chat.get("last_name")) if part
+        )
+        or (f"@{chat['username']}" if chat.get("username") else str(chat["id"]))
+    )
+
 
 class TelegramNotification:
     def __init__(
@@ -57,6 +77,8 @@ class TelegramNotification:
                 message = "Telegram từ chối quyền truy cập. Mở bot, bấm Start và kiểm tra bot không bị chặn."
             elif error.code == 400:
                 message = "Telegram không chấp nhận yêu cầu. Kiểm tra Chat ID người nhận và bấm Start trong cuộc trò chuyện với bot."
+            elif error.code == 409:
+                message = "Bot đang dùng webhook nên không đọc được tin nhắn; hãy nhập Chat ID thủ công."
             elif error.code == 429:
                 message = "Telegram đang giới hạn số yêu cầu; lịch nhắc sẽ thử lại sau."
             else:
@@ -88,14 +110,28 @@ class TelegramNotification:
             )
         self._validated = True
         # Shown as "Kênh nhận thông báo" in Cài đặt; never logged.
-        self.chat_name = (
-            chat.get("title")
-            or " ".join(
-                part for part in (chat.get("first_name"), chat.get("last_name")) if part
-            )
-            or (f"@{chat['username']}" if chat.get("username") else str(chat["id"]))
-        )
+        self.chat_name = chat_name(chat)
         return "Bot Token và Chat ID hợp lệ. Để nhận lịch nhắc, cần bật nhắc nền và chờ đúng giờ gửi."
+
+    def find_chat(self):
+        """Newest chat that messaged the bot: (chat id, display name).
+
+        getUpdates without an offset reads pending updates and does not
+        confirm them. Needs only the token; the user must first send the bot
+        a message (e.g. /start) or add it to a group and write there.
+        """
+        if not self.token:
+            raise NotificationError("Nhập Bot Token trước khi lấy Chat ID.")
+        updates = self._request("getUpdates", {"limit": 100})
+        for update in reversed(updates if isinstance(updates, list) else []):
+            for key in UPDATE_KINDS:
+                chat = (update.get(key) or {}).get("chat") or {}
+                if chat.get("id") is not None:
+                    return str(chat["id"]), chat_name(chat)
+        raise NotificationError(
+            "Chưa thấy tin nhắn nào gửi tới bot. Mở Telegram, nhắn /start cho bot "
+            "(hoặc nhắn một tin trong nhóm có bot) rồi bấm Lấy Chat ID lại."
+        )
 
     def send(self, title: str, message: str) -> None:
         if self.settings_directory is not None:

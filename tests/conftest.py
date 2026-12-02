@@ -14,7 +14,4 @@ def database(tmp_path):
 
 @pytest.fixture
 def template():
-    return (
-        Path(__file__).resolve().parents[1]
-        / "docs/modules/excel/templates/so_theo_doi.xlsx"
-    )
+    return Path(__file__).resolve().parents[1] / "templates/so_theo_doi.xlsx"

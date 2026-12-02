@@ -7,7 +7,7 @@ file mới, không nhập dữ liệu từ Excel vào SQLite. Mapping từng c�
 
 ### Sổ làm việc
 
-- Mặc định dùng trực tiếp `docs/modules/excel/templates/so_theo_doi.xlsx` làm sổ làm việc
+- Mặc định dùng trực tiếp `templates/so_theo_doi.xlsx` làm sổ làm việc
   (người dùng chọn). Có thể đổi sang file `.xlsx` có sẵn khác cùng mẫu tại
   **Cài đặt → Sổ theo dõi Excel**; đổi file áp dụng khi mở lại phần mềm.
 - Mẫu hiện hành: `Sheet1`, **14 cột A–N**, tiêu đề A1:N4, dữ liệu từ hàng 5. Không có cột

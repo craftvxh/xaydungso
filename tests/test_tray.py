@@ -61,6 +61,16 @@ def test_close_hides_to_tray_and_quit_exits():
         assert window.quitting and not window.tray.isVisible()
         assert not window.isVisible()
 
+        # Cài đặt → Chạy nền khi đóng cửa sổ: off, X quits like Thoát.
+        window.quitting = False
+        window.tray.show()
+        window.show()
+        window.close_to_tray = False
+        assert window.close() is False  # Quits on the next turn of the loop.
+        QTest.qWait(50)
+        assert window.quitting and not window.tray.isVisible()
+        assert not window.isVisible()
+
         plain = MainWindow(AppSettings(), Records(SqliteRecords(database), NoExport()),
                            Reminders(SqliteReminders(database)), Background(), None,
                            Dashboard(SqliteDashboard(database)), tray=False)

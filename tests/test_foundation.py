@@ -93,7 +93,7 @@ def test_main_opens_dashboard_and_closes_cleanly() -> None:
             assert window.stackedWidget.count() == 7  # 6 sidebar pages + Cấu hình mẫu
             assert window.stackedWidget.currentWidget() is window.dashboard_page
             assert not window.isMicaEffectEnabled()
-            assert window.backgroundColor.name() == '#ffffff'
+            assert window.backgroundColor.name() == '#f0ebe3'  # Chrome tint behind the content panel.
             original_show(window)
             assert window.isVisible()
             observed.append(window)

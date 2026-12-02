@@ -223,7 +223,6 @@ def test_saved_reminder_survives_worker_start_failure_and_opt_out():
         idle()
         page.add_button.click()
         idle()
-        page.editor.title.setText('First test schedule')
         page.editor.save_button.click()
         idle()
         assert len(store.list())==1
@@ -231,7 +230,6 @@ def test_saved_reminder_survives_worker_start_failure_and_opt_out():
         assert 'Lịch đã lưu nhưng không bật được' in page.feedback.text()
         page.add_button.click()
         idle()
-        page.editor.title.setText('Second test schedule')
         page.editor.enable_background.setChecked(False)
         page.editor.save_button.click()
         idle()
@@ -253,6 +251,7 @@ def test_records_page_pages_fourteen_rows_and_bulk_status():
         from xaydungso.infrastructure.database import Database
         from xaydungso.infrastructure.records import SqliteRecords
         from xaydungso.presentation.pages import RecordsPage
+        from xaydungso.presentation.theme import DETAIL_WIDTH
         from xaydungso.presentation.tasks import TaskRunner
 
         class NoExport:
@@ -290,7 +289,7 @@ def test_records_page_pages_fourteen_rows_and_bulk_status():
         assert not page.checked
         page.records_table.selectRow(1)
         QTest.qWait(400)  # Let the slide-in finish.
-        assert page.detail.isVisible() and page.detail.width() == 360
+        assert page.detail.isVisible() and page.detail.width() == DETAIL_WIDTH
         page.detail.close_button.click()
         page._header_clicked(0)  # Tick every row on this page.
         assert 'Đã chọn 6' in page.bulk_text.text()

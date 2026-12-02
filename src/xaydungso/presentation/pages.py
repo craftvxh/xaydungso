@@ -13,7 +13,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from qfluentwidgets import (
-    BodyLabel,
     CheckBox,
     PrimaryPushButton,
     PushButton,
@@ -28,9 +27,9 @@ from xaydungso.application.ports import NotificationError
 from xaydungso.domain.records import RecordStatus, ValidationError
 from xaydungso.presentation.components import (
     EmptyState,
+    FeedbackLabel,
     PageHeader,
     cell_holder,
-    icon_label,
     minimal_table,
 )
 from xaydungso.presentation.confirm import ConfirmBox
@@ -50,6 +49,10 @@ from xaydungso.presentation.record_widgets import (
 from xaydungso.presentation.reminders_page import RemindersPage  # noqa: F401
 from xaydungso.presentation.theme import (
     COLORS,
+    ITEM_SPACING,
+    PAGE_MARGINS,
+    PAGE_SPACING,
+    PANEL_GAP,
     mono_font,
     style_button,
     style_controls,
@@ -71,8 +74,7 @@ class Page(QWidget):
         self.header.addWidget(self.title_label)
         self.header.addStretch()
         self.layout.addLayout(self.header)
-        self.feedback = BodyLabel(self)
-        self.feedback.setWordWrap(True)
+        self.feedback = FeedbackLabel(self)
 
     def show_error(self, error):
         self.feedback.setText(
@@ -137,65 +139,50 @@ class RecordsPage(Page):
         styled(
             self,
             """
-            QWidget#records { background: @bg; }
+            QWidget#records { background: transparent; }
             QLabel { background: transparent; color: @ink; font-size: @fs_body; }
-            QFrame#recordsToolbar, QFrame#tableCard { background: @surface;
-                border: 1px solid @border; border-radius: 8px; }
-            QFrame#recordsCount { background: @sidebar;
-                border: 1px solid @border_subtle; border-radius: 8px; }
-            QLabel#countNumber { font-size: @fs_small; font-weight: 600; }
-            QLabel#countUnit, QLabel#tableFooterText { color: @text_secondary; font-size: @fs_small; }
+            QFrame#tableCard { background: @surface;
+                border: 1px solid @border; border-radius: @r_panel; }
+            QLabel#tableFooterText { color: @text_secondary; font-size: @fs_small; }
             QFrame#tableFooter { background: @table_header; border: none;
-                border-top: 1px solid @border_subtle; border-bottom-left-radius: 8px;
-                border-bottom-right-radius: 8px; }
+                border-top: 1px solid @border_subtle; border-bottom-left-radius: @r_panel_in;
+                border-bottom-right-radius: @r_panel_in; }
             QFrame#bulkBar { background: @selected; border: none;
-                border-bottom: 1px solid @border_subtle; border-top-left-radius: 8px;
-                border-top-right-radius: 8px; }
+                border-bottom: 1px solid @border_subtle; border-top-left-radius: @r_panel_in;
+                border-top-right-radius: @r_panel_in; }
             QLabel#bulkText { font-size: @fs_body; font-weight: 600; }
             """,
         )
-        self.layout.setContentsMargins(16, 4, 16, 6)
-        self.layout.setSpacing(10)
+        self.layout.setContentsMargins(*PAGE_MARGINS)
+        self.layout.setSpacing(PAGE_SPACING)
         self.title_label.hide()
-        page_header = PageHeader("Quản lý hồ sơ", Icon.FOLDER, "", self)
+        page_header = PageHeader(
+            "Quản lý hồ sơ", Icon.FOLDER, "Theo dõi hồ sơ cấp phép xây dựng", self
+        )
         self.header.insertWidget(0, page_header, 1)
+        self.add_button = PrimaryPushButton(Icon.ADD, "Thêm hồ sơ", self)
+        page_header.add_actions(self.add_button)
+
+        # Compact toolbar (no card): search, status, … secondary actions.
+        bar = QHBoxLayout()
+        bar.setSpacing(ITEM_SPACING)
+        self.search = SearchLineEdit(self)
+        self.search.setPlaceholderText("Tìm mã hồ sơ, họ tên, số điện thoại...")
+        self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(280)
+        self.search.setMaximumWidth(420)
+        self.status_filter = StatusFilter(self)
         self.open_button = PushButton(Icon.DOCUMENT, "Mở sổ Excel", self)
         self.refresh_button = PushButton(Icon.SYNC, "Tải lại", self)
-        self.add_button = PrimaryPushButton(Icon.ADD, "Thêm hồ sơ", self)
-        page_header.add_actions(self.open_button, self.refresh_button, self.add_button)
-
-        toolbar = QFrame(self)
-        toolbar.setObjectName("recordsToolbar")
-        bar = QHBoxLayout(toolbar)
-        bar.setContentsMargins(12, 5, 12, 5)
-        bar.setSpacing(12)
-        self.search = SearchLineEdit(toolbar)
-        self.search.setPlaceholderText("Tìm mã hồ sơ, họ tên, số điện thoại...")
-        self.search.setMinimumWidth(280)
-        self.search.setMaximumWidth(340)
-        self.status_filter = StatusFilter(toolbar)
-        count_box = QFrame(toolbar)
-        count_box.setObjectName("recordsCount")
-        count_layout = QHBoxLayout(count_box)
-        count_layout.setContentsMargins(10, 4, 10, 4)
-        count_layout.setSpacing(5)
-        count_layout.addWidget(
-            icon_label(Icon.LIBRARY, 14, count_box, COLORS["primary"])
-        )
-        self.count = QLabel("0", count_box)
-        self.count.setObjectName("countNumber")
-        unit = QLabel("hồ sơ", count_box)
-        unit.setObjectName("countUnit")
-        count_layout.addWidget(self.count)
-        count_layout.addWidget(unit)
         bar.addWidget(self.search, 1)
         bar.addWidget(self.status_filter)
         bar.addStretch()
-        bar.addWidget(count_box)
-        self.layout.addWidget(toolbar)
+        bar.addWidget(self.open_button)
+        bar.addWidget(self.refresh_button)
+        self.layout.addLayout(bar)
 
         workspace = QHBoxLayout()
-        workspace.setSpacing(10)
+        workspace.setSpacing(PANEL_GAP)
         card = QFrame(self)
         card.setObjectName("tableCard")
         card_layout = QVBoxLayout(card)
@@ -205,7 +192,7 @@ class RecordsPage(Page):
         self.bulk_bar.setObjectName("bulkBar")
         bulk = QHBoxLayout(self.bulk_bar)
         bulk.setContentsMargins(12, 5, 8, 5)
-        bulk.setSpacing(6)
+        bulk.setSpacing(8)
         self.bulk_text = QLabel(self.bulk_bar)
         self.bulk_text.setObjectName("bulkText")
         self.bulk_done_button = TransparentPushButton(
@@ -539,7 +526,6 @@ class RecordsPage(Page):
         total = len(self.all_records)
         bold_text = f"<b style='color:{COLORS['ink']}'>%s</b>"
         span = f"{start + 1} - {start + len(records)}" if records else "0"
-        self.count.setText(str(len(matching)))
         self.footer_text.setText(
             f"Hiển thị {bold_text % span} trên tổng số "
             f"{bold_text % len(matching)} hồ sơ"

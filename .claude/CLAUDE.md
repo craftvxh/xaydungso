@@ -14,7 +14,7 @@ Stack: Python 3.12 · PyQt6 · PyQt6-Fluent-Widgets · SQLite · uv · pytest ·
 - Use `uv` for packages/environments; commit `uv.lock`.
 - Keep domain logic independent of UI, database drivers and document libraries.
 - SQLite is the authoritative store. Write one-way into a user-selected existing workbook with the
-  approved 14-column layout (A–N, no STT) of `docs/modules/excel/templates/so_theo_doi.xlsx`; the
+  approved 14-column layout (A–N, no STT) of `templates/so_theo_doi.xlsx`; the
   user chose that file itself as the working file. One Excel setting, merge by record code, update
   in place preserving layout and unrelated rows/parts; never recreate it from an empty template
   and no replace-all mode.
