@@ -45,9 +45,9 @@ QFrame[role="rule"] { background: @border_subtle; border: none; max-height: 1px;
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
 QLabel[role="required"] { color: @danger; font-size: @fs_small; }
 QLabel[role="formatHint"] { background: @sidebar; color: @text_secondary;
-    border-radius: 6px; padding: 3px 8px; font-size: @fs_tiny; }
+    border-radius: @r_control; padding: 3px 8px; font-size: @fs_tiny; }
 QPushButton[role="choice"] { background: @surface; border: 1px solid @border;
-    border-radius: 6px; text-align: left; }
+    border-radius: @r_control; text-align: left; }
 QPushButton[role="choice"]:hover { background: @bg; }
 QPushButton[role="choice"]:focus { border-color: @accent; }
 QPushButton[role="choice"]:checked { background: @sidebar;
@@ -261,7 +261,7 @@ class RecordDialog(CardDialog):
 
     def _section(self, title, right, columns):
         head = QHBoxLayout()
-        head.setSpacing(10)
+        head.setSpacing(12)
         bar = QFrame()
         bar.setProperty("role", "sectionBar")
         bar.setFixedSize(4, 16)

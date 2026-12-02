@@ -23,6 +23,7 @@ from xaydungso.application.ports import CadError
 from xaydungso.domain.maps import MapStatus
 from xaydungso.domain.records import ValidationError
 from xaydungso.presentation.components import (
+    TEXT_INSET,
     EmptyState,
     OutlineChip,
     cell_holder,
@@ -31,7 +32,12 @@ from xaydungso.presentation.components import (
 from xaydungso.presentation.confirm import ConfirmBox
 from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.map_dialog import MapDialog
-from xaydungso.presentation.theme import style_button, styled
+from xaydungso.presentation.theme import (
+    ITEM_SPACING,
+    PAGE_SPACING,
+    style_button,
+    styled,
+)
 
 HEADERS = ("TÊN BẢN ĐỒ", "ĐƯỜNG DẪN", "TRẠNG THÁI FILE", "MẶC ĐỊNH", "THAO TÁC")
 NAME, PATH, STATUS, DEFAULT, ACTIONS = range(5)
@@ -41,7 +47,7 @@ FAILED = "Không thực hiện được. Hãy thử lại."
 SHEET = """
 QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QFrame#mapsCard { background: @surface; border: 1px solid @border;
-    border-radius: 8px; }
+    border-radius: @r_panel; }
 QLabel#mapsCount { color: @text_secondary; font-size: @fs_small; }
 """
 STATUS_TONES = {
@@ -66,11 +72,14 @@ class MapsTab(QWidget):
         styled(self, SHEET)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
+        layout.setSpacing(PAGE_SPACING)
         bar = QHBoxLayout()
+        bar.setSpacing(ITEM_SPACING)
         self.search = SearchLineEdit(self)
         self.search.setPlaceholderText("Tìm tên hoặc đường dẫn bản đồ...")
-        self.search.setMaximumWidth(340)
+        self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(280)
+        self.search.setMaximumWidth(420)
         self.count = QLabel(self)
         self.count.setObjectName("mapsCount")
         self.refresh_button = TransparentPushButton(Icon.SYNC, "Tải lại", self)
@@ -123,8 +132,12 @@ class MapsTab(QWidget):
         self.runner.submit(self.service.list, self._loaded, self._failed)
 
     def _loaded(self, items):
-        self.items = items
-        self._show()
+        if items == self.items:
+            # Same maps and file states: keep the rows (a rebuild costs ~60 ms).
+            self._enable()
+        else:
+            self.items = items
+            self._show()
         self.maps_changed.emit(items)
 
     def _failed(self, error):
@@ -186,7 +199,10 @@ class MapsTab(QWidget):
             style_button(default, "tertiary", compact=True)
             default.clicked.connect(lambda: self.set_default(item))
             self.actions.append(default)
-        self.table.setCellWidget(row, DEFAULT, cell_holder(default, left=12))
+        # Buttons have their own 12px padding: start them at the cell edge so
+        # their text lines up with the column heading, like the chips.
+        inset = TEXT_INSET if item.map.is_default else 0
+        self.table.setCellWidget(row, DEFAULT, cell_holder(default, left=inset))
         open_button = TransparentPushButton(Icon.VIEW, "Mở")
         open_button.setToolTip("Mở bản đồ trong AutoCAD")
         open_button.clicked.connect(lambda: self.open(item))
@@ -200,7 +216,7 @@ class MapsTab(QWidget):
         self.actions.extend(buttons)
         for button in buttons:
             style_button(button, "tertiary", compact=True)
-        self.table.setCellWidget(row, ACTIONS, cell_holder(*buttons, left=12))
+        self.table.setCellWidget(row, ACTIONS, cell_holder(*buttons, left=0))
 
     def _enable(self):
         for button in (*self.actions, self.add_button, self.refresh_button):

@@ -69,7 +69,11 @@ class FilePreferences:
             policy = data.get("excel_policy", "")
             if policy not in ("", "merge", "replace"):
                 raise ValueError("Invalid Excel policy")
-            return Preferences(folder, token, chat, policy)
+            # Absent in files written before 02/12/2026: the old behaviour.
+            tray = data.get("close_to_tray", True)
+            if not isinstance(tray, bool):
+                raise ValueError("Invalid close_to_tray")
+            return Preferences(folder, token, chat, policy, tray)
         except (ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             raise RuntimeError(
                 "Không đọc được cài đặt. Kiểm tra file settings.json và tài khoản Windows."
@@ -89,6 +93,7 @@ class FilePreferences:
             "excel_policy": value.excel_policy,
             "telegram_chat_id": value.telegram_chat_id,
             "telegram_token": encrypted,
+            "close_to_tray": value.close_to_tray,
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = None

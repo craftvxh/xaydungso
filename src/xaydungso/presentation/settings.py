@@ -6,7 +6,7 @@ facts from ``SqliteDiagnostics``. No backup, repair or Excel import here.
 
 import time
 
-from PyQt6.QtCore import QSize, Qt, QUrl
+from PyQt6.QtCore import QSize, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QButtonGroup,
@@ -16,7 +16,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -25,47 +24,56 @@ from qfluentwidgets import (
     PasswordLineEdit,
     PrimaryPushButton,
     PushButton,
+    ScrollArea,
     SwitchButton,
 )
 
 from xaydungso.application.ports import NotificationError
 from xaydungso.application.settings import Preferences
 from xaydungso.domain.records import ValidationError
-from xaydungso.presentation.components import DotStatus, PageHeader, icon_label
+from xaydungso.presentation.components import (
+    DotStatus,
+    FeedbackLabel,
+    PageHeader,
+    icon_label,
+)
 from xaydungso.presentation.icons import Icon, colored_icon
 from xaydungso.presentation.theme import (
     COLORS,
+    NAV_ITEM_HEIGHT,
+    PAGE_MARGINS,
+    PAGE_SPACING,
     PANEL_GAP,
+    SPACE,
     refresh_style,
     style_controls,
     styled,
 )
 
 SHEET = """
-QWidget#settings { background: @bg; }
+QWidget#settings { background: transparent; }
 QLabel { background: transparent; color: @ink; font-size: @fs_body; }
-QLabel#crumb { color: @text_secondary; font-size: @fs_body; }
+QWidget#settingsBody, QScrollArea { background: transparent; border: none; }
 QFrame#subNav, QFrame[role="panel"] { background: @surface;
-    border: 1px solid @border; border-radius: 10px; }
+    border: 1px solid @border; border-radius: @r_panel; }
 QPushButton[role="navItem"] { background: transparent; border: none;
-    border-radius: 6px; text-align: left; }
+    border-radius: @r_control; text-align: left; }
 QPushButton[role="navItem"]:hover { background: @hover; }
 QPushButton[role="navItem"]:focus { border: 1px solid @accent; }
 QPushButton[role="navItem"]:checked { background: @primary; }
 QLabel[role="navTitle"] { font-size: @fs_body; font-weight: 600; }
-QLabel[role="navHint"] { color: @text_secondary; font-size: @fs_small; }
-QLabel[role="navTitle"][on="true"], QLabel[role="navHint"][on="true"] {
+QLabel[role="navTitle"][on="true"] {
     color: @on_primary; }
 QLabel[role="sectionTitle"] { font-size: @fs_heading; font-weight: 600; }
 QLabel[role="small"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
 QFrame[role="tile"] { background: @table_header; border: 1px solid @border_subtle;
-    border-radius: 8px; }
+    border-radius: @r_inner; }
 QLabel[role="tileLabel"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="tileValue"] { font-size: @fs_heading; font-weight: 600; }
 QLabel[role="tileUnit"] { color: @text_secondary; font-size: @fs_small; }
 QFrame[role="info"] { background: @table_header; border: 1px solid @border_subtle;
-    border-radius: 8px; }
+    border-radius: @r_inner; }
 QLabel#settingsFeedback { color: @ink; font-size: @fs_body; }
 """
 
@@ -82,10 +90,13 @@ def _note(tile, text):
 
 class SettingsPage(QWidget):
     SECTIONS = (
-        ("data", Icon.LIBRARY, "Dữ liệu", "Lưu trên máy"),
-        ("telegram", Icon.SEND, "Telegram", "Gửi lịch nhắc"),
-        ("excel", Icon.DOCUMENT, "Sổ Excel", "Ghi hồ sơ ra .xlsx"),
+        ("data", Icon.LIBRARY, "Dữ liệu"),
+        ("telegram", Icon.SEND, "Telegram"),
+        ("excel", Icon.DOCUMENT, "Sổ Excel"),
+        ("app", Icon.SETTING, "Ứng dụng"),
     )
+    # Chạy nền switch, after it is saved: MainWindow follows it on X.
+    close_to_tray_changed = pyqtSignal(bool)
 
     def __init__(
         self,
@@ -106,30 +117,45 @@ class SettingsPage(QWidget):
         self.diagnostics, self.export = diagnostics, export
         self.startup = startup
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 4, 16, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(*PAGE_MARGINS)
+        layout.setSpacing(PAGE_SPACING)
 
+        # No subtitle: the user dropped description lines here (02/12/2026).
         header = PageHeader("Cài đặt", Icon.SETTING, "", self)
-        self.crumb = QLabel(self)
-        self.crumb.setObjectName("crumb")
-        header.extras.addWidget(self.crumb)
         layout.addWidget(header)
 
+        # One vertical scroll of grouped sections; the sub-nav jumps to them.
         body = QHBoxLayout()
         body.setSpacing(PANEL_GAP)
         body.addWidget(self._sub_nav(), 0, Qt.AlignmentFlag.AlignTop)
-        self.stack = QStackedWidget(self)
-        self.stack.addWidget(self._data_section())
-        self.stack.addWidget(self._telegram_section())
-        self.stack.addWidget(self._excel_section())
-        body.addWidget(self.stack, 1)
+        content = QWidget(self)
+        content.setObjectName("settingsBody")
+        sections = QVBoxLayout(content)
+        sections.setContentsMargins(0, 0, SPACE["s"], 0)  # Room for the scroll bar.
+        sections.setSpacing(PANEL_GAP)
+        self.sections = [
+            self._data_section(),
+            self._telegram_section(),
+            self._excel_section(),
+            self._app_section(),
+        ]
+        for section in self.sections:
+            sections.addWidget(section)
+        sections.addStretch()
+        self.scroll = ScrollArea(self)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setWidget(content)
+        self.scroll.verticalScrollBar().valueChanged.connect(self._follow_scroll)
+        body.addWidget(self.scroll, 1)
         layout.addLayout(body, 1)
-        self.feedback = QLabel(self)
+        self.feedback = FeedbackLabel(self)
         self.feedback.setObjectName("settingsFeedback")
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
         style_controls(self)
-        self.show_section(0)
+        self._mark(0)
         self.load()
 
     # Layout -------------------------------------------------------------------------
@@ -143,32 +169,26 @@ class SettingsPage(QWidget):
         box.setSpacing(4)
         self.nav_group = QButtonGroup(self)
         self.nav_buttons, self.nav_parts = [], []
-        for index, (_, icon, title, hint) in enumerate(self.SECTIONS):
+        for index, (_, icon, title) in enumerate(self.SECTIONS):
             button = QPushButton(panel)
             button.setProperty("role", "navItem")
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             row = QHBoxLayout(button)
-            row.setContentsMargins(10, 6, 10, 6)
-            row.setSpacing(10)
+            row.setContentsMargins(12, 0, 12, 0)
+            row.setSpacing(12)
             mark = icon_label(icon, 16, button, COLORS["primary"])
-            texts = QVBoxLayout()
-            texts.setSpacing(0)
             name = QLabel(title, button)
             name.setProperty("role", "navTitle")
-            note = QLabel(hint, button)
-            note.setProperty("role", "navHint")
-            texts.addWidget(name)
-            texts.addWidget(note)
             row.addWidget(mark)
-            row.addLayout(texts, 1)
-            for widget in (mark, name, note):
+            row.addWidget(name, 1)
+            for widget in (mark, name):
                 widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            button.setMinimumHeight(row.sizeHint().height())
+            button.setFixedHeight(NAV_ITEM_HEIGHT)
             self.nav_group.addButton(button, index)
             box.addWidget(button)
             self.nav_buttons.append(button)
-            self.nav_parts.append((mark, icon, name, note))
+            self.nav_parts.append((mark, icon, name))
         self.nav_group.idClicked.connect(self.show_section)
         return panel
 
@@ -176,8 +196,8 @@ class SettingsPage(QWidget):
         panel = QFrame()
         panel.setProperty("role", "panel")
         box = QVBoxLayout(panel)
-        box.setContentsMargins(22, 18, 22, 18)
-        box.setSpacing(12)
+        box.setContentsMargins(SPACE["l"], SPACE["m"], SPACE["l"], SPACE["m"])
+        box.setSpacing(SPACE["ms"])
         head = QHBoxLayout()
         name = QLabel(title, panel)
         name.setProperty("role", "sectionTitle")
@@ -198,7 +218,7 @@ class SettingsPage(QWidget):
         caption = QLabel(label, tile)
         caption.setProperty("role", "tileLabel")
         line = QHBoxLayout()
-        line.setSpacing(6)
+        line.setSpacing(8)
         value = QLabel("—", tile)
         value.setProperty("role", "tileValue")
         unit = QLabel(tile)
@@ -225,27 +245,8 @@ class SettingsPage(QWidget):
         label.setProperty("role", "field")
         return label
 
-    @staticmethod
-    def _info(text, parent):
-        frame = QFrame(parent)
-        frame.setProperty("role", "info")
-        row = QHBoxLayout(frame)
-        row.setContentsMargins(12, 8, 12, 8)
-        row.setSpacing(8)
-        row.addWidget(
-            icon_label(Icon.INFO, 14, frame, COLORS["text_secondary"]),
-            0,
-            Qt.AlignmentFlag.AlignTop,
-        )
-        label = QLabel(text, frame)
-        label.setProperty("role", "small")
-        label.setWordWrap(True)
-        row.addWidget(label, 1)
-        return frame
-
     def _data_section(self):
         panel, box, self.data_chip = self._panel("Dữ liệu")
-        box.addWidget(self._field("Tệp dữ liệu", panel))
         row = QHBoxLayout()
         self.database_path = LineEdit(panel)
         self.database_path.setReadOnly(True)
@@ -258,7 +259,7 @@ class SettingsPage(QWidget):
         row.addWidget(self.open_folder_button)
         box.addLayout(row)
         grid = QGridLayout()
-        grid.setSpacing(10)
+        grid.setSpacing(SPACE["ms"])
         self.data_tiles = {}
         for index, (key, label) in enumerate(
             (
@@ -274,7 +275,6 @@ class SettingsPage(QWidget):
             grid.addWidget(tile, index // 2, index % 2)
             self.data_tiles[key] = tile
         box.addLayout(grid)
-        box.addStretch()
         foot = QHBoxLayout()
         self.data_checked = QLabel(panel)
         self.data_checked.setProperty("role", "small")
@@ -289,11 +289,11 @@ class SettingsPage(QWidget):
     def _telegram_section(self):
         panel, box, self.telegram_chip = self._panel("Telegram")
         tiles = QHBoxLayout()
-        tiles.setSpacing(10)
+        tiles.setSpacing(SPACE["ms"])
         self.telegram_tiles = {}
         for key, label in (
             ("latency", "Phản hồi"),
-            ("sent", "Đã gửi hôm nay"),
+            ("sent", "Hôm nay"),
             ("chat", "Kênh nhận"),
         ):
             tile = self._tile(label, panel)
@@ -306,19 +306,24 @@ class SettingsPage(QWidget):
         box.addWidget(self.token)
         self.token.setToolTip("Lưu mã hóa theo tài khoản Windows")
         box.addWidget(self._field("Chat ID *", panel))
+        chat_row = QHBoxLayout()
+        chat_row.setSpacing(SPACE["s"])
         self.chat_id = LineEdit(panel)
         self.chat_id.setPlaceholderText("VD: 123456789 hoặc -1001234567890")
-        box.addWidget(self.chat_id)
-        hint = QLabel(
-            "Mở chat với bot và bấm Start trước khi kiểm tra.",
-            panel,
+        self.chat_id.setToolTip("Mở chat với bot và bấm Start trước khi kiểm tra")
+        # Reads the bot's recent messages with the token being typed.
+        self.find_chat_button = PushButton(Icon.SCAN, "Lấy Chat ID", panel)
+        self.find_chat_button.setToolTip(
+            "Nhắn /start cho bot (hoặc nhắn trong nhóm có bot) rồi bấm để tự điền"
         )
-        hint.setProperty("role", "small")
-        hint.setWordWrap(True)
-        box.addWidget(hint)
+        self.find_chat_button.setEnabled(False)
+        self.find_chat_button.clicked.connect(self.find_chat)
+        self.token.textChanged.connect(self._token_changed)
+        chat_row.addWidget(self.chat_id, 1)
+        chat_row.addWidget(self.find_chat_button)
+        box.addLayout(chat_row)
         if self.startup is not None:
             box.addWidget(self._startup_row(panel))
-        box.addStretch()
         actions = QHBoxLayout()
         actions.addStretch()
         self.check_button = PushButton(Icon.SYNC, "Kiểm tra", panel)
@@ -339,32 +344,68 @@ class SettingsPage(QWidget):
         _chip(self.telegram_chip, "Chưa kiểm tra")
         return panel
 
-    def _startup_row(self, parent):
+    def _switch_row(self, title, hint, parent):
+        """Info frame: one-line title and a Bật/Tắt switch; hint on hover."""
         frame = QFrame(parent)
         frame.setProperty("role", "info")
+        frame.setToolTip(hint)
         row = QHBoxLayout(frame)
         row.setContentsMargins(12, 8, 12, 8)
-        row.setSpacing(10)
-        text = QVBoxLayout()
-        text.setSpacing(2)
-        title = QLabel("Nhắc nền cùng Windows", frame)
-        title.setProperty("role", "field")
-        hint = QLabel(
-            "Tự chạy ẩn khi đăng nhập, áp dụng ngay.",
-            frame,
+        row.setSpacing(12)
+        name = QLabel(title, frame)
+        name.setProperty("role", "field")
+        row.addWidget(name, 1)
+        switch = SwitchButton(frame)
+        switch.setOnText("Bật")
+        switch.setOffText("Tắt")
+        row.addWidget(switch, 0, Qt.AlignmentFlag.AlignVCenter)
+        return frame, switch
+
+    def _startup_row(self, parent):
+        frame, self.startup_switch = self._switch_row(
+            "Nhắc nền cùng Windows", "Tự chạy ẩn khi đăng nhập Windows", parent
         )
-        hint.setProperty("role", "small")
-        hint.setWordWrap(True)
-        text.addWidget(title)
-        text.addWidget(hint)
-        row.addLayout(text, 1)
-        self.startup_switch = SwitchButton(frame)
-        self.startup_switch.setOnText("Bật")
-        self.startup_switch.setOffText("Tắt")
         self.startup_switch.setChecked(self.startup.enabled())
         self.startup_switch.checkedChanged.connect(self.set_startup)
-        row.addWidget(self.startup_switch, 0, Qt.AlignmentFlag.AlignVCenter)
         return frame
+
+    def _app_section(self):
+        panel, box, chip = self._panel("Ứng dụng")
+        chip.hide()
+        frame, self.tray_switch = self._switch_row(
+            "Chạy nền khi đóng cửa sổ",
+            "Bật: nút X ẩn xuống khay hệ thống. Tắt: nút X thoát hẳn.",
+            panel,
+        )
+        self.tray_switch.setChecked(True)
+        self.tray_switch.setEnabled(False)  # Until the settings are read.
+        self.tray_switch.checkedChanged.connect(self.set_close_to_tray)
+        box.addWidget(frame)
+        return panel
+
+    def set_close_to_tray(self, value):
+        self.tray_switch.setEnabled(False)
+
+        def done(saved):
+            self._show_tray(saved.close_to_tray)
+            self.close_to_tray_changed.emit(saved.close_to_tray)
+            self.feedback.setText(
+                "Đã bật chạy nền: nút X ẩn ứng dụng xuống khay hệ thống."
+                if saved.close_to_tray
+                else "Đã tắt chạy nền: nút X thoát hẳn ứng dụng."
+            )
+
+        def failed(error):
+            self._show_tray(not value)  # Nothing was saved.
+            self.show_error(error)
+
+        self.runner.submit(lambda: self.service.set_close_to_tray(value), done, failed)
+
+    def _show_tray(self, value):
+        self.tray_switch.blockSignals(True)
+        self.tray_switch.setChecked(value)
+        self.tray_switch.blockSignals(False)
+        self.tray_switch.setEnabled(True)
 
     def set_startup(self, value):
         try:
@@ -386,24 +427,20 @@ class SettingsPage(QWidget):
 
     def _excel_section(self):
         panel, box, self.excel_chip = self._panel("Sổ Excel")
-        box.addWidget(self._field("File làm việc", panel))
         row = QHBoxLayout()
         self.excel_file = LineEdit(panel)
         self.excel_file.setPlaceholderText("Chọn file .xlsx có sẵn")
+        self.excel_file.setToolTip(
+            "Giữ dòng có sẵn, thêm/sửa theo mã hồ sơ. Đổi file cần mở lại phần mềm"
+        )
         browse = PushButton(Icon.FOLDER, "Chọn file", panel)
         browse.setToolTip("File .xlsx có sẵn theo mẫu 14 cột A–N")
         browse.clicked.connect(self.choose_file)
         row.addWidget(self.excel_file, 1)
         row.addWidget(browse)
         box.addLayout(row)
-        box.addWidget(
-            self._info(
-                "Giữ dòng có sẵn, thêm/sửa theo mã hồ sơ. Đổi file cần mở lại phần mềm.",
-                panel,
-            )
-        )
         tiles = QHBoxLayout()
-        tiles.setSpacing(10)
+        tiles.setSpacing(SPACE["ms"])
         self.excel_tiles = {}
         for key, label in (
             ("auto", "Tự động ghi"),
@@ -414,7 +451,6 @@ class SettingsPage(QWidget):
             tiles.addWidget(tile, 1)
             self.excel_tiles[key] = tile
         box.addLayout(tiles)
-        box.addStretch()
         actions = QHBoxLayout()
         actions.addStretch()
         self.open_excel_button = PushButton(Icon.DOCUMENT, "Mở file", panel)
@@ -437,16 +473,34 @@ class SettingsPage(QWidget):
     # Navigation and status ----------------------------------------------------------
 
     def show_section(self, index):
+        """Scroll the section to the top of the view (sub-nav click)."""
+        self.scroll.verticalScrollBar().setValue(self.sections[index].y())
+        self._mark(index)
+        self.feedback.setText("")  # Messages belong to the section that made them.
+
+    def current_section(self):
+        return self.nav_group.checkedId()
+
+    def _follow_scroll(self, value):
+        # Last section whose top is at (or above) the top of the view; at the
+        # bottom of the scroll the last section, which may never reach the top.
+        bar = self.scroll.verticalScrollBar()
+        index = 0
+        for number, section in enumerate(self.sections):
+            if section.y() <= value + SPACE["m"]:
+                index = number
+        if bar.maximum() and value >= bar.maximum():
+            index = len(self.sections) - 1
+        if index != self.current_section():
+            self._mark(index)
+
+    def _mark(self, index):
         self.nav_buttons[index].setChecked(True)
-        for number, (mark, icon, name, note) in enumerate(self.nav_parts):
+        for number, (mark, icon, name) in enumerate(self.nav_parts):
             on = number == index
             color = COLORS["on_primary" if on else "primary"]
             mark.setPixmap(colored_icon(icon, color).pixmap(QSize(16, 16)))
             refresh_style(name, on=on)
-            refresh_style(note, on=on)
-        self.stack.setCurrentIndex(index)
-        self.crumb.setText(f"/  {self.SECTIONS[index][2]}")
-        self.feedback.setText("")  # Messages belong to the section that made them.
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -578,6 +632,7 @@ class SettingsPage(QWidget):
         self.token.setText(value.telegram_token)
         self.chat_id.setText(value.telegram_chat_id)
         self.excel_file.setText(str(self.service.export_path(value)))
+        self._show_tray(value.close_to_tray)
         self.feedback.setText("")
         self.save_button.setEnabled(True)
 
@@ -587,6 +642,7 @@ class SettingsPage(QWidget):
             self.token.text(),
             self.chat_id.text(),
             "merge",
+            self.tray_switch.isChecked(),
         )
         self.save_button.setEnabled(False)
         self.excel_save_button.setEnabled(False)
@@ -603,6 +659,31 @@ class SettingsPage(QWidget):
         self.save_button.setEnabled(True)
         self.excel_save_button.setEnabled(True)
         self.show_error(error)
+
+    def _token_changed(self, text):
+        self.find_chat_button.setEnabled(bool(text.strip()))
+
+    def find_chat(self):
+        token = self.token.text()
+        self.find_chat_button.setEnabled(False)
+        self.feedback.setText("Đang tìm Chat ID…")
+
+        def success(result):
+            chat_id, name = result
+            self._token_changed(self.token.text())
+            self.chat_id.setText(chat_id)
+            self.telegram_tiles["chat"].value.setText(name)
+            self.feedback.setText(
+                f"Đã điền Chat ID của “{name}”. Bấm Kiểm tra rồi Lưu để dùng."
+            )
+
+        def failure(error):
+            self._token_changed(self.token.text())
+            self.show_error(error)
+
+        self.runner.submit(
+            lambda: self.service.find_telegram_chat(token), success, failure
+        )
 
     def check_telegram(self):
         self._telegram_action(False)

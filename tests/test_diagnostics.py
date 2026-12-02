@@ -81,13 +81,14 @@ def test_settings_page_sections_status_tiles_and_telegram_chip():
                 QTest.qWait(10)
 
         idle()
-        assert page.stack.currentIndex() == 0 and 'Dữ liệu' in page.crumb.text()
+        assert page.current_section() == 0  # Dữ liệu marked first.
+        assert len(page.sections) == 4  # One scroll, all sections laid out.
         assert 'Bình thường' in page.data_chip.text()
         assert page.data_tiles['integrity'].value.text() == 'OK'
         assert page.data_tiles['schema'].value.text() == 'v8'
         assert page.excel_tiles['auto'].value.text() == 'Bật'
         page.nav_buttons[1].click()
-        assert page.stack.currentIndex() == 1 and 'Telegram' in page.crumb.text()
+        assert page.current_section() == 1
         page.token.setText('fake-token')
         page.chat_id.setText('-100123')
         page.check_button.click()

@@ -1,10 +1,12 @@
 """Frameless rounded dialog frame shared by the Stitch-style editors."""
 
-from PyQt6.QtCore import QPoint, QSize, Qt
-from PyQt6.QtGui import QColor
+from PyQt6.QtCore import QPoint, QRectF, QSize, Qt
+from PyQt6.QtGui import QColor, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QFrame,
     QGraphicsDropShadowEffect,
+    QGraphicsPixmapItem,
+    QGraphicsScene,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
@@ -23,6 +25,7 @@ from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.motion import fade_in_window
 from xaydungso.presentation.theme import (
     COLORS,
+    RADII,
     style_button,
     style_controls,
     styled,
@@ -30,21 +33,58 @@ from xaydungso.presentation.theme import (
 
 FRAME_SHEET = """
 QFrame#dialogCard { background: @surface; border: 1px solid @border_subtle;
-    border-radius: 12px; }
+    border-radius: @r_dialog; }
 QFrame#dialogHeader { background: @surface; border: none;
-    border-bottom: 1px solid @border_subtle; border-top-left-radius: 12px;
-    border-top-right-radius: 12px; }
+    border-bottom: 1px solid @border_subtle; border-top-left-radius: @r_dialog_in;
+    border-top-right-radius: @r_dialog_in; }
 QFrame#dialogFooter { background: @surface; border: none;
-    border-top: 1px solid @border_subtle; border-bottom-left-radius: 12px;
-    border-bottom-right-radius: 12px; }
+    border-top: 1px solid @border_subtle; border-bottom-left-radius: @r_dialog_in;
+    border-bottom-right-radius: @r_dialog_in; }
 QWidget#dialogBody, QScrollArea { background: transparent; border: none; }
 QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QLabel#dialogTitle { font-size: @fs_heading; font-weight: 600; }
 QLabel#dialogSubtitle { color: @text_secondary; font-size: @fs_small; }
-QLabel#dialogIcon { background: @primary; border-radius: 6px; }
+QLabel#dialogIcon { background: @primary; border-radius: @r_control; }
 QLabel#formError { color: @danger; font-size: @fs_small; }
 """
 MARGIN = 16  # Transparent margin around the card for its shadow.
+SHADOW = (32, 6, (41, 37, 36, 60))  # Blur radius, y offset, RGBA.
+
+
+def shadow_pixmap(size, card, ratio=1.0):
+    """The card's drop shadow rendered once into a pixmap.
+
+    A QGraphicsDropShadowEffect on the card itself re-renders and blurs the
+    whole card whenever any child repaints (caret blink, each key press):
+    ~10 ms per repaint instead of ~0.6 ms.
+    """
+    blur, offset, rgba = SHADOW
+    shape = QPixmap(size * ratio)
+    shape.setDevicePixelRatio(ratio)
+    shape.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(shape)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(COLORS["surface"]))
+    radius = RADII["r_dialog"]
+    painter.drawRoundedRect(QRectF(card), radius, radius)
+    painter.end()
+    scene = QGraphicsScene()
+    item = QGraphicsPixmapItem(shape)
+    effect = QGraphicsDropShadowEffect()
+    effect.setBlurRadius(blur)
+    effect.setOffset(0, offset)
+    effect.setColor(QColor(*rgba))
+    item.setGraphicsEffect(effect)
+    scene.addItem(item)
+    result = QPixmap(size * ratio)
+    result.setDevicePixelRatio(ratio)
+    result.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(result)
+    area = QRectF(0, 0, size.width(), size.height())
+    scene.render(painter, area, area)
+    painter.end()
+    return result
 
 
 class CardDialog(SavingDialog):
@@ -75,11 +115,8 @@ class CardDialog(SavingDialog):
         shell.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)
         card = QFrame(self)
         card.setObjectName("dialogCard")
-        shadow = QGraphicsDropShadowEffect(card)
-        shadow.setBlurRadius(32)
-        shadow.setOffset(0, 6)
-        shadow.setColor(QColor(41, 37, 36, 60))
-        card.setGraphicsEffect(shadow)
+        self.card = card
+        self._shadow = None  # (size, pixmap), drawn in paintEvent.
         shell.addWidget(card)
         outer = QVBoxLayout(card)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -89,7 +126,7 @@ class CardDialog(SavingDialog):
         self.header.setObjectName("dialogHeader")
         header = QHBoxLayout(self.header)
         header.setContentsMargins(24, 14, 16, 14)
-        header.setSpacing(10)
+        header.setSpacing(12)
         badge = icon_label(icon, 16, self.header, COLORS["on_primary"])
         badge.setObjectName("dialogIcon")
         badge.setFixedSize(32, 32)
@@ -106,7 +143,7 @@ class CardDialog(SavingDialog):
         self.close_button = TransparentToolButton(Icon.CLOSE, self.header)
         self.close_button.setIconSize(QSize(12, 12))
         self.close_button.setToolTip("Đóng")
-        style_button(self.close_button, "tertiary", compact=True)
+        style_button(self.close_button, "ghost", compact=True)
         # Esc closes too; the first input gets the initial focus instead.
         self.close_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.close_button.clicked.connect(self.reject)
@@ -152,6 +189,16 @@ class CardDialog(SavingDialog):
         outer.addWidget(footer)
 
     # Frameless window behaviour ---------------------------------------------------
+
+    def paintEvent(self, event):
+        size, ratio = self.size(), self.devicePixelRatioF()
+        if self._shadow is None or self._shadow[0] != (size, ratio):
+            pixmap = shadow_pixmap(size, self.card.geometry(), ratio)
+            self._shadow = ((size, ratio), pixmap)
+        painter = QPainter(self)
+        painter.drawPixmap(0, 0, self._shadow[1])
+        painter.end()
+        super().paintEvent(event)
 
     def mousePressEvent(self, event):
         area = self.header.geometry().translated(MARGIN, MARGIN)

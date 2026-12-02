@@ -33,6 +33,8 @@ from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.record_widgets import compact_checkbox
 from xaydungso.presentation.theme import (
     COLORS,
+    PAGE_MARGINS,
+    PAGE_SPACING,
     PANEL_GAP,
     style_button,
     style_controls,
@@ -44,50 +46,50 @@ EMOJI = ("🔔", "📁", "👤", "📅", "⚠️", "✅", "❗")
 DIVIDER = "────────────"
 
 SHEET = """
-QWidget#templates { background: @bg; }
+QWidget#templates { background: transparent; }
 QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QLabel[role="muted"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="small"] { color: @text_secondary; font-size: @fs_small; }
 QLabel[role="panelTitle"] { font-size: @fs_heading; font-weight: 600; }
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
 QLabel[role="chip"] { background: @sidebar; color: @primary;
-    border-radius: 8px; padding: 1px 8px; font-size: @fs_tiny; font-weight: 600; }
+    border-radius: @r_inner; padding: 1px 8px; font-size: @fs_tiny; font-weight: 600; }
 QFrame[role="panel"] { background: @surface; border: 1px solid @border;
-    border-radius: 10px; }
+    border-radius: @r_panel; }
 QWidget#tplList, QScrollArea { background: transparent; border: none; }
 QPushButton[role="tplCard"] { background: transparent; border: none;
-    border-radius: 8px; text-align: left; }
+    border-radius: @r_inner; text-align: left; }
 QPushButton[role="tplCard"]:hover { background: @table_header; }
 QPushButton[role="tplCard"]:checked { background: @selected; }
 QPushButton[role="tplCard"]:focus { border: 1px solid @accent; }
 QLabel[role="cardName"] { font-size: @fs_body; font-weight: 600; }
 QLabel[role="defaultChip"] { background: transparent; color: @text_secondary;
-    border: 1px solid @text_secondary; border-radius: 8px; padding: 0 6px;
+    border: 1px solid @text_secondary; border-radius: @r_inner; padding: 0 6px;
     font-size: @fs_tiny; font-weight: 500; }
 QFrame#toolbarBox { background: @table_header; border: 1px solid @border_subtle;
-    border-radius: 8px; }
+    border-radius: @r_inner; }
 QFrame#varBox { background: @table_header; border: 1px solid @border_subtle;
-    border-radius: 8px; }
+    border-radius: @r_inner; }
 QFrame#previewFrame { background: @table_header; border: 1px solid @border_subtle;
-    border-radius: 8px; }
+    border-radius: @r_inner; }
 QFrame#bubble { background: @surface; border: 1px solid @border_subtle;
-    border-radius: 8px; }
+    border-radius: @r_inner; }
 QLabel#bubbleHead { font-size: @fs_body; font-weight: 700; }
-QLabel#botChip { background: @info_surface; color: @info; border-radius: 4px;
+QLabel#botChip { background: @info_surface; color: @info; border-radius: @r_small;
     padding: 0 5px; font-size: @fs_tiny; font-weight: 700; }
 QLabel#previewText { font-size: @fs_body; }
 QFrame#tplFooter { background: @surface; border: none;
-    border-top: 1px solid @border_subtle; border-bottom-left-radius: 10px;
-    border-bottom-right-radius: 10px; }
+    border-top: 1px solid @border_subtle; border-bottom-left-radius: @r_panel_in;
+    border-bottom-right-radius: @r_panel_in; }
 QLabel#tplError { color: @danger; font-size: @fs_small; }
 QPushButton[role="segment"] { background: transparent; border: 1px solid transparent;
-    border-radius: 6px; padding: 4px 10px; font-size: @fs_small; color: @text_secondary; }
+    border-radius: @r_control; padding: 4px 10px; font-size: @fs_small; color: @text_secondary; }
 QPushButton[role="segment"]:hover { background: @hover; }
 QPushButton[role="segment"]:focus { border-color: @accent; }
 QPushButton[role="segment"]:checked { background: @primary; color: @on_primary;
     font-weight: 600; }
 QFrame#segmentBox { background: @table_header; border: 1px solid @border_subtle;
-    border-radius: 8px; }
+    border-radius: @r_inner; }
 """
 
 
@@ -135,8 +137,8 @@ class TemplatesPage(QWidget):
         self.loading_editor = False
         self.dirty = False
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 8, 16, 12)
-        layout.setSpacing(10)
+        layout.setContentsMargins(*PAGE_MARGINS)
+        layout.setSpacing(PAGE_SPACING)
 
         # Header.
         self.back_button = TransparentPushButton("←  Quay lại Nhắc nhở", self)
@@ -258,7 +260,7 @@ class TemplatesPage(QWidget):
         toolbar.setObjectName("toolbarBox")
         tools = QHBoxLayout(toolbar)
         tools.setContentsMargins(6, 4, 6, 4)
-        tools.setSpacing(2)
+        tools.setSpacing(6)
         bullet = TransparentPushButton("•  Gạch đầu dòng", toolbar)
         bullet.setToolTip("Thêm dấu • ở đầu dòng đang chọn")
         bullet.clicked.connect(self._bullet)
@@ -288,7 +290,7 @@ class TemplatesPage(QWidget):
         variables.setObjectName("varBox")
         var_box = QVBoxLayout(variables)
         var_box.setContentsMargins(10, 8, 10, 10)
-        var_box.setSpacing(6)
+        var_box.setSpacing(8)
         var_head = QHBoxLayout()
         var_title = QLabel("Chèn thông tin hồ sơ", variables)
         var_title.setProperty("role", "field")
@@ -302,7 +304,7 @@ class TemplatesPage(QWidget):
         var_head.addWidget(var_count)
         var_box.addLayout(var_head)
         buttons = QHBoxLayout()
-        buttons.setSpacing(6)
+        buttons.setSpacing(8)
         self.variable_buttons = {}
         for key, label in VARIABLES:
             button = PushButton(f"+  {label}   {{{{{key}}}}}", variables)
@@ -355,9 +357,9 @@ class TemplatesPage(QWidget):
         bubble.setObjectName("bubble")
         bubble_box = QVBoxLayout(bubble)
         bubble_box.setContentsMargins(12, 10, 12, 12)
-        bubble_box.setSpacing(6)
+        bubble_box.setSpacing(8)
         top = QHBoxLayout()
-        top.setSpacing(6)
+        top.setSpacing(8)
         self.preview_icon = icon_label(Icon.SEND, 14, bubble, COLORS["primary"])
         self.preview_sender = QLabel(bubble)
         self.preview_sender.setObjectName("bubbleHead")
@@ -391,7 +393,7 @@ class TemplatesPage(QWidget):
         footer.setObjectName("tplFooter")
         foot = QHBoxLayout(footer)
         foot.setContentsMargins(16, 10, 16, 10)
-        foot.setSpacing(10)
+        foot.setSpacing(12)
         self.delete_button = TransparentPushButton(Icon.DELETE, "Xóa mẫu", footer)
         style_button(self.delete_button, "soft")
         self.error = QLabel(footer)

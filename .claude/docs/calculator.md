@@ -43,6 +43,7 @@ Hệ số sử dụng đất không quá **7 lần** (ghi chú B8). Bằng giớ
 - Trên màn hình, "Số tầng" hiện là "Tổng số tầng", "Tổng chiều cao công trình" là "Chiều cao công trình", cột nhập
   là "Số tầng trong nhóm" (02/12/2026). Văn bản sao chép giữ nhãn cũ.
 - Không lưu, không có lịch sử, không đọc hồ sơ, không đổi schema. Nút **Nhập lại** hỏi trước.
+- Bố cục màn hình: [ui.md](ui.md#tính-toán-presentationcalculator_pagepy) (bố cục dọc từ 02/12/2026; công thức và văn bản sao chép không đổi).
 
 Phần nhập/kiểm tra/định dạng: `domain/calculator_form.py`. Trang: `presentation/calculator_page.py`.
 Test: `tests/test_calculator.py`, `tests/test_calculator_ui.py`.

@@ -38,6 +38,26 @@ def test_workbook_defaults_to_so_theo_doi_and_only_uses_merge(tmp_path):
     assert store.load().excel_file == str(output)
 
 
+def test_old_default_workbook_place_follows_the_move(tmp_path):
+    root = tmp_path / "repo"
+    template = root / "templates" / "so_theo_doi.xlsx"
+    template.parent.mkdir(parents=True)
+    template.write_bytes(template_path().read_bytes())
+    old = root / "docs" / "modules" / "excel" / "templates" / "so_theo_doi.xlsx"
+    store = FilePreferences(tmp_path)
+    store.save(Preferences(str(old).upper(), "token", "1"))
+    loaded = Settings(store, tmp_path, template).load()
+    assert loaded.excel_file == str(template.resolve())
+    assert loaded.telegram_token == "token" and loaded.telegram_chat_id == "1"
+    # A workbook still at the old place, or any other file, is kept as chosen.
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"x")
+    assert Settings(store, tmp_path, template).load().excel_file == str(old).upper()
+    other = tmp_path / "Sổ riêng.xlsx"
+    store.save(Preferences(str(other)))
+    assert Settings(store, tmp_path, template).load().excel_file == str(other)
+
+
 def test_partial_credentials_and_corrupt_settings_are_not_silently_reset(tmp_path):
     store = FilePreferences(tmp_path)
     service = Settings(store, tmp_path, template_path())
@@ -276,5 +296,122 @@ def test_telegram_test_button_sends_once_with_unsaved_inputs_and_never_saves():
         assert 'Telegram từ chối' in page.feedback.text()
         assert page.test_button.isEnabled()
         assert not store.path.exists()
+        page.close()
+    """)
+
+
+def test_close_to_tray_defaults_on_survives_save_and_applies_alone(tmp_path):
+    store = FilePreferences(tmp_path)
+    service = Settings(store, tmp_path, template_path())
+    assert service.load().close_to_tray  # No file yet: X hides to the tray.
+    store.save(Preferences("", "token", "1"))
+    data = json.loads(store.path.read_text(encoding="utf-8"))
+    del data["close_to_tray"]  # A file written before the switch existed.
+    store.path.write_text(json.dumps(data), encoding="utf-8")
+    assert store.load().close_to_tray
+    assert not service.set_close_to_tray(False).close_to_tray
+    assert store.load().telegram_token == "token"  # Nothing else changes.
+    saved = service.save(Preferences("", "token", "1", close_to_tray=False))
+    assert not saved.close_to_tray and not store.load().close_to_tray
+    data = json.loads(store.path.read_text(encoding="utf-8"))
+    data["close_to_tray"] = "no"
+    store.path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        store.load()
+
+
+def test_close_to_tray_switch_saves_at_once_and_tells_the_window():
+    run_python("""
+        import time
+        from PyQt6.QtWidgets import QApplication
+        from PyQt6.QtTest import QTest
+        from xaydungso.application.settings import Settings
+        from xaydungso.core.paths import data_directory, template_path
+        from xaydungso.infrastructure.preferences import FilePreferences
+        from xaydungso.presentation.settings import SettingsPage
+        from xaydungso.presentation.tasks import TaskRunner
+        app = QApplication([])
+        store = FilePreferences(data_directory())
+        runner = TaskRunner()
+        page = SettingsPage(Settings(store, data_directory(), template_path()),
+                            runner, None)
+        def idle():
+            deadline = time.monotonic() + 5
+            QTest.qWait(10)
+            while runner.busy:
+                assert time.monotonic() < deadline
+                QTest.qWait(10)
+        idle()
+        assert page.tray_switch.isChecked() and page.tray_switch.isEnabled()
+        told = []
+        page.close_to_tray_changed.connect(told.append)
+        page.tray_switch.setChecked(False)
+        idle()
+        assert told == [False] and not store.load().close_to_tray
+        assert 'thoát hẳn' in page.feedback.text()
+        page.save_button.click()  # Lưu keeps the switch as it is.
+        idle()
+        assert not store.load().close_to_tray
+        page.close()
+    """)
+
+
+def test_find_chat_button_fills_chat_id_from_typed_token_without_saving():
+    run_python("""
+        import time
+        from PyQt6.QtWidgets import QApplication
+        from PyQt6.QtTest import QTest
+        from xaydungso.application.settings import Settings
+        from xaydungso.application.ports import NotificationError
+        from xaydungso.core.paths import data_directory, template_path
+        from xaydungso.infrastructure.preferences import FilePreferences
+        from xaydungso.presentation.settings import SettingsPage
+        from xaydungso.presentation.tasks import TaskRunner
+        app = QApplication([])
+        store = FilePreferences(data_directory())
+        calls = []
+        answers = [('-1001234', 'Tổ cấp phép')]
+        def find(token):
+            calls.append(token)
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        service = Settings(store, data_directory(), template_path(), telegram_finder=find)
+        runner = TaskRunner()
+        page = SettingsPage(service, runner, None)
+        def idle():
+            deadline = time.monotonic() + 5
+            QTest.qWait(10)
+            while runner.busy:
+                assert time.monotonic() < deadline
+                QTest.qWait(10)
+        idle()
+        assert page.find_chat_button.text() == 'Lấy Chat ID'
+        assert not page.find_chat_button.isEnabled()  # Needs a token first.
+        page.token.setText('  fake-token ')
+        assert page.find_chat_button.isEnabled()
+        page.find_chat_button.click()
+        idle()
+        assert calls == ['fake-token']
+        assert page.chat_id.text() == '-1001234'
+        assert page.telegram_tiles['chat'].value.text() == 'Tổ cấp phép'
+        assert 'Tổ cấp phép' in page.feedback.text()
+        assert page.find_chat_button.isEnabled()
+        assert not store.path.exists()  # Filled in, not saved.
+
+        answers.append(NotificationError('Chưa thấy tin nhắn nào gửi tới bot.'))
+        page.find_chat_button.click()
+        idle()
+        assert 'Chưa thấy tin nhắn' in page.feedback.text()
+        assert page.chat_id.text() == '-1001234'  # Kept on failure.
+        page.token.clear()
+        assert not page.find_chat_button.isEnabled()
+        try:
+            service.find_telegram_chat('   ')
+        except Exception as error:
+            assert 'Bot Token' in str(error)
+        else:
+            raise AssertionError('empty token accepted')
         page.close()
     """)

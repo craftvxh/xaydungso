@@ -71,7 +71,7 @@ def test_telegram_rejects_bot_as_recipient_without_sending(monkeypatch):
     assert calls == ["getMe", "getChat"]
 
 
-@pytest.mark.parametrize("code", [400, 401, 403, 429, 500])
+@pytest.mark.parametrize("code", [400, 401, 403, 409, 429, 500])
 def test_telegram_http_error_is_actionable_and_does_not_leak_credentials(
     monkeypatch, code
 ):
@@ -162,3 +162,32 @@ def test_windows_process_errors_are_reported(monkeypatch):
     monkeypatch.setattr(notifications.subprocess, "run", fail)
     with pytest.raises(RuntimeError):
         notifications.WindowsNotification().send("Mẫu", "Nội dung")
+
+
+def test_find_chat_returns_newest_chat_that_wrote_to_the_bot(monkeypatch):
+    transport = notifications.TelegramNotification("fake-token", "")
+    calls = []
+    updates = [
+        {"update_id": 1, "message": {"chat": {"id": 111, "first_name": "Lan"}}},
+        {"update_id": 2, "message": {"chat": {"id": -1002, "title": "Tổ cấp phép"}}},
+        {"update_id": 3, "poll": {"id": "x"}},  # No chat: skipped.
+    ]
+
+    def request(method, payload):
+        calls.append((method, payload))
+        return updates
+
+    monkeypatch.setattr(transport, "_request", request)
+    assert transport.find_chat() == ("-1002", "Tổ cấp phép")
+    assert calls == [("getUpdates", {"limit": 100})]  # No offset: nothing consumed.
+
+    updates[:] = [
+        {"update_id": 4, "my_chat_member": {"chat": {"id": 5, "username": "an"}}}
+    ]
+    assert transport.find_chat() == ("5", "@an")
+
+    updates[:] = []
+    with pytest.raises(NotificationError, match="/start"):
+        transport.find_chat()
+    with pytest.raises(NotificationError, match="Bot Token"):
+        notifications.TelegramNotification("", "").find_chat()

@@ -6,15 +6,16 @@ Trang **mở mặc định**: xem nhanh tình hình hồ sơ và lịch nhắc, 
 Không có biểu đồ, phân tích dự đoán hay tính toán xây dựng. Định nghĩa từng con số:
 [metrics.md](#tổng-quan--định-nghĩa-chỉ-số).
 
-### Bố cục (thiết kế Stitch, 18/11/2026)
+### Bố cục (refactor UI/UX 02/12/2026, thay thiết kế Stitch 18/11/2026)
 
-- Tiêu đề **Tổng quan** + chip `Đồng bộ: HH:MM` (thời điểm tải gần nhất); nút **Tải lại** và
-  **Thêm hồ sơ** (chuyển sang Quản lý hồ sơ và mở form thêm mới).
-- Bốn thẻ: **Tổng hồ sơ**, **Chưa hoàn thành**, **Đã hoàn thành** (số màu xanh lá), **Quá hạn**
-  (nền đỏ nhạt). Không hiển thị % tổng số (người dùng bỏ).
-- Bảng **Hồ sơ cần chú ý**: hồ sơ quá hạn hoặc đến hạn trong 24 giờ, cảnh báo dạng badge, nút
-  **Chi tiết** (mở đúng hồ sơ) và **Xem tất cả**.
-- Cột **Lịch nhắc sắp tới**: tối đa 10 thẻ lịch, nút **Xem lịch nhắc**.
+- Tiêu đề **Tổng quan** + phụ đề + chip `Đồng bộ: HH:MM` (thời điểm tải gần nhất); nút
+  **Tải lại** và **Thêm hồ sơ** (chuyển sang Quản lý hồ sơ và mở form thêm mới).
+- Bốn thẻ: **Tổng hồ sơ**, **Chưa hoàn thành**, **Đã hoàn thành** (số màu xanh lá),
+  **Sắp đến hạn** (nền đỏ nhạt; chip `N quá hạn` khi có hồ sơ quá hạn). Không hiển thị % tổng số.
+- Vùng làm việc 65:35. Trái: bảng **Hồ sơ sắp đến hạn** (hồ sơ quá hạn hoặc đến hạn trong
+  24 giờ, cảnh báo dạng badge, nút **Chi tiết** mở đúng hồ sơ, **Xem tất cả**). Phải: cột
+  **Lịch nhắc sắp tới** (tối đa 10 thẻ, **Xem lịch nhắc**). Không có thẻ Trạng thái hệ thống
+  (người dùng bỏ 02/12/2026).
 - Số hồ sơ chưa hoàn thành và số lịch nhắc hôm nay cũng hiện ở badge trên thanh điều hướng.
 
 ### Nguồn dữ liệu
@@ -45,15 +46,17 @@ SQLite. Không dựa vào timezone hệ điều hành hay cột Excel.
 
 ### Bốn thẻ và badge
 
-Người dùng duyệt 18/11/2026: thẻ thứ tư là **Quá hạn**, thay cho thẻ Nhắc hôm nay (số này
-chuyển sang badge của mục Nhắc nhở).
+Người dùng duyệt 18/11/2026: thẻ thứ tư thay cho thẻ Nhắc hôm nay (số này chuyển sang badge
+của mục Nhắc nhở). Refactor UI 02/12/2026: thẻ thứ tư là **Sắp đến hạn**; số quá hạn thành chip
+trên thẻ đó.
 
 | Nhãn | Định nghĩa |
 |---|---|
 | Tổng hồ sơ | Số hàng hiện có trong `records` (hồ sơ đã xóa vĩnh viễn không tính) |
 | Chưa hoàn thành | Số hồ sơ có status `Chưa hoàn thành`; cũng là badge mục Quản lý hồ sơ |
 | Đã hoàn thành | Số hồ sơ có status `Đã hoàn thành` |
-| Quá hạn | Số hồ sơ `Chưa hoàn thành` có hạn xử lý và hạn < `as_of` |
+| Sắp đến hạn | Số hồ sơ cần chú ý (mục dưới) trừ số quá hạn: chưa quá hạn, đến hạn trong 24 giờ |
+| Chip `N quá hạn` | Số hồ sơ `Chưa hoàn thành` có hạn xử lý và hạn < `as_of` |
 | Nhắc hôm nay (badge Nhắc nhở) | Số **lịch** chưa hủy có `notify_at` trong hôm nay — gồm lịch đã và chưa gửi, đếm một lần dù có hai kênh |
 
 - Tổng hồ sơ = Chưa hoàn thành + Đã hoàn thành. Hồ sơ đã hoàn thành hoặc chưa có hạn không quá hạn.

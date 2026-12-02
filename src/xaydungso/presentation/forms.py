@@ -60,14 +60,24 @@ def deadline_input(parent, value=""):
 class DurationInput(QWidget):
     """Lead time before the deadline: presets, or a custom number of seconds."""
 
-    LABELS = (
-        "Tự nhập (giây)",
-        "Trước 10 giây (thử)",
-        "Trước 1 giờ",
-        "Trước 12 giờ",
-        "Trước 24 giờ",
+    HOUR, DAY = 3600, 86400
+    # (label, seconds); None = custom. Shortest first, after the custom entry.
+    PRESETS = (
+        ("Tự nhập (giây)", None),
+        ("Trước 10 giây (thử)", 10),
+        ("Trước 30 phút", 1800),
+        ("Trước 1 giờ", HOUR),
+        ("Trước 2 giờ", 2 * HOUR),
+        ("Trước 4 giờ", 4 * HOUR),
+        ("Trước 8 giờ", 8 * HOUR),
+        ("Trước 12 giờ", 12 * HOUR),
+        ("Trước 24 giờ", DAY),
+        ("Trước 2 ngày", 2 * DAY),
+        ("Trước 3 ngày", 3 * DAY),
+        ("Trước 1 tuần", 7 * DAY),
     )
-    VALUES = (None, 10, 3600, 43200, 86400)
+    LABELS = tuple(label for label, _ in PRESETS)
+    VALUES = tuple(value for _, value in PRESETS)
 
     def __init__(self, seconds=None, parent=None):
         super().__init__(parent)

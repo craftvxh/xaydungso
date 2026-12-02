@@ -35,6 +35,9 @@ from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.image_view import ImageView
 from xaydungso.presentation.record_widgets import compact_checkbox
 from xaydungso.presentation.theme import (
+    ITEM_SPACING,
+    PANEL_PADDING,
+    PANEL_SPACING,
     SPLITTER,
     SPLITTER_WIDTH,
     style_button,
@@ -47,7 +50,7 @@ SHEET = (
     """
 QLabel { background: transparent; color: @ink; font-size: @fs_body; }
 QFrame[role="panel"] { background: @surface; border: 1px solid @border;
-    border-radius: 8px; }
+    border-radius: @r_panel; }
 QLabel[role="panelTitle"] { font-size: @fs_heading; font-weight: 600; }
 QLabel[role="muted"] { color: @text_secondary; font-size: @fs_small; }
 QLabel#extractIssues { color: @warning; font-size: @fs_small; }
@@ -92,7 +95,7 @@ class ExtractionTab(QWidget):
         styled(self, SHEET)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(ITEM_SPACING)
         self.progress = IndeterminateProgressBar(self, start=False)
         self.progress.hide()
         layout.addWidget(self.progress)
@@ -101,7 +104,9 @@ class ExtractionTab(QWidget):
         split.setChildrenCollapsible(False)
         split.addWidget(self._image_panel())
         split.addWidget(self._result_panel())
-        split.setSizes([520, 500])
+        split.setStretchFactor(0, 1)
+        split.setStretchFactor(1, 1)
+        split.setSizes([1000, 1000])  # 50:50 of whatever width it gets.
         layout.addWidget(split, 1)
 
         paste = QShortcut(QKeySequence.StandardKey.Paste, self)
@@ -122,8 +127,8 @@ class ExtractionTab(QWidget):
         panel = QFrame(self)
         panel.setProperty("role", "panel")
         box = QVBoxLayout(panel)
-        box.setContentsMargins(12, 10, 12, 12)
-        box.setSpacing(8)
+        box.setContentsMargins(*(PANEL_PADDING,) * 4)
+        box.setSpacing(PANEL_SPACING)
         label = QLabel(title, panel)
         label.setProperty("role", "panelTitle")
         head = QHBoxLayout()
@@ -137,12 +142,15 @@ class ExtractionTab(QWidget):
         self.choose_button = PushButton(Icon.FOLDER, "Chọn ảnh", panel)
         self.paste_button = TransparentPushButton("Dán ảnh", panel)
         self.paste_button.setToolTip("Ctrl+V")
+        self.remove_image_button = TransparentPushButton("Xóa ảnh", panel)
+        self.remove_image_button.setToolTip("Bỏ ảnh đang mở (không xóa file ảnh)")
+        head.addWidget(self.remove_image_button)
         head.addWidget(self.paste_button)
         head.addWidget(self.choose_button)
         self.view = ImageView(panel)
         box.addWidget(self.view, 1)
         tools = QHBoxLayout()
-        tools.setSpacing(2)
+        tools.setSpacing(6)
         self.zoom_in = TransparentPushButton("Phóng to", panel)
         self.zoom_out = TransparentPushButton("Thu nhỏ", panel)
         self.zoom_fit = TransparentPushButton("Vừa khung", panel)
@@ -164,6 +172,7 @@ class ExtractionTab(QWidget):
         box.addLayout(foot)
         self.choose_button.clicked.connect(self.choose)
         self.paste_button.clicked.connect(self.paste)
+        self.remove_image_button.clicked.connect(self.remove_image)
         self.zoom_in.clicked.connect(lambda: self.view.zoom(1.25))
         self.zoom_out.clicked.connect(lambda: self.view.zoom(0.8))
         self.zoom_fit.clicked.connect(self.view.fit)
@@ -180,7 +189,7 @@ class ExtractionTab(QWidget):
         self.table = CoordinateTable(panel)
         box.addWidget(self.table, 1)
         tools = QHBoxLayout()
-        tools.setSpacing(2)
+        tools.setSpacing(6)
         self.add_button = TransparentPushButton(Icon.ADD, "Thêm điểm", panel)
         self.remove_button = TransparentPushButton(Icon.DELETE, "Xóa điểm", panel)
         self.clear_button = TransparentPushButton("Xóa kết quả", panel)
@@ -289,6 +298,7 @@ class ExtractionTab(QWidget):
             self.zoom_fit,
             self.rotate_button,
             self.extract_button,
+            self.remove_image_button,
         ):
             button.setEnabled(idle and has_image)
         area = self.view.selected_area()
@@ -396,6 +406,16 @@ class ExtractionTab(QWidget):
         self.confirm.setChecked(False)
         self.table.set_table(None)
         self.view.highlight(None)
+
+    def remove_image(self):
+        """Back to no image; its coordinates go too (asked first if any)."""
+        if self.image is None or not self._may_discard():
+            return
+        self.image = None
+        self._reset()
+        self.view.show_image(None)
+        self.message.emit("")
+        self._update()
 
     def rotate(self):
         if self.image is None or not self._may_discard():

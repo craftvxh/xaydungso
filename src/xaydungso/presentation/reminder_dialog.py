@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from PyQt6.QtCore import QDateTime, Qt
 from PyQt6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
-from qfluentwidgets import CheckBox, ComboBox, PlainTextEdit
+from qfluentwidgets import CheckBox, ComboBox
 
 from xaydungso.domain.records import ValidationError, format_duration
 from xaydungso.domain.reminders import LOCAL_ZONE, make_deadline_reminder
@@ -18,17 +18,10 @@ from xaydungso.presentation.theme import COLORS, CONTROL_HEIGHT
 
 # Used when no saved templates are passed in (e.g. tests, missing store).
 FALLBACK = (Template(None, "Mặc định", "Hồ sơ {{ma_ho_so}} — {{ho_ten}}", True),)
-CUSTOM_LABEL = "Tự nhập nội dung"
-
-
-class MessageEdit(PlainTextEdit):
-    """Multi-line reminder text with the LineEdit-style text()/setText() API."""
-
-    def text(self):
-        return self.toPlainText()
-
-    def setText(self, text):
-        self.setPlainText(text)
+# Editing a reminder: its saved text stays unless another template is chosen.
+KEEP_LABEL = "Giữ nội dung hiện tại"
+# Record fields of a reminder with no linked record.
+NO_RECORD = "—"
 
 
 SHEET = """
@@ -38,21 +31,14 @@ QLabel[role="section"] { font-size: @fs_heading; font-weight: 600; }
 QFrame[role="rule"] { background: @border_subtle; border: none; }
 QLabel[role="field"] { font-size: @fs_body; font-weight: 600; }
 QLabel[role="hint"] { color: @text_secondary; font-size: @fs_small; }
-QFrame#notifyBox { background: @sidebar; border: 1px solid @border; border-radius: 8px; }
+QFrame#notifyBox { background: @sidebar; border: 1px solid @border; border-radius: @r_inner; }
 QLabel#notifyIcon { background: @primary; border-radius: 18px; }
 QLabel#notifyCaption { font-size: @fs_tiny; font-weight: 700; color: @primary; }
-QLabel#notifyTime { background: @surface; border-radius: 6px; padding: 3px 10px;
+QLabel#notifyTime { background: @surface; border-radius: @r_control; padding: 3px 10px;
     font-size: @fs_heading; font-weight: 700; }
 QLabel#notifyExplain { color: @text_secondary; font-size: @fs_small; }
-QFrame#messageBox { background: @table_header; border: 1px solid @border_subtle;
-    border-radius: 8px; }
-QFrame#messageCard { background: @surface; border: 1px solid @border_subtle;
-    border-radius: 6px; }
-QLabel#messageHeading { font-size: @fs_body; font-weight: 700; }
-QLabel#messageDue { color: @danger; font-family: @mono; font-size: @fs_mono;
-    font-weight: 700; }
 QDateTimeEdit { background: @surface; border: 1px solid @border;
-    border-radius: 6px; padding: 0 10px; font-size: @fs_body; color: @ink; }
+    border-radius: @r_control; padding: 0 10px; font-size: @fs_body; color: @ink; }
 QDateTimeEdit:hover { border-color: @text_placeholder; }
 QDateTimeEdit:focus { border-color: @accent; }
 QDateTimeEdit::drop-down { border: none; background: transparent; width: 24px; }
@@ -66,13 +52,13 @@ class ReminderDialog(CardDialog):
             Icon.RINGER,
             subtitle="Nhắc trước hạn xử lý, gửi qua Telegram và thông báo Windows",
             save_text="Lưu lịch nhắc",
-            size=(700, 800),
+            size=(700, 680),
             sheet=SHEET,
             parent=parent,
         )
         self.records_by_id = {item.id: item for item in records}
         self.templates = list(templates) or list(FALLBACK)
-        self.applied = None  # Text last filled from a template.
+        self.kept = reminder["title"] if reminder else None
 
         # A. Reminder information.
         grid = self._section("A", "Thông tin lịch nhắc")
@@ -124,7 +110,7 @@ class ReminderDialog(CardDialog):
                 item.name + ("  (Mặc định)" if item.is_default else "")
                 for item in self.templates
             ]
-            + [CUSTOM_LABEL]
+            + ([KEEP_LABEL] if self.kept is not None else [])
         )
         self._place(
             grid,
@@ -135,15 +121,6 @@ class ReminderDialog(CardDialog):
             span=2,
             hint="Quản lý mẫu ở Nhắc nhở → Cấu hình",
         )
-        self.title = MessageEdit()
-        self.title.setMinimumHeight(96)
-        self.title.setMaximumHeight(140)
-        self.title.setPlaceholderText("Nội dung sẽ gửi trong thông báo (nhiều dòng)")
-        self._place(grid, 3, 0, "Nội dung nhắc *", self.title, span=2)
-
-        # C. Message preview.
-        self._section("C", "Xem trước thông báo")
-        self._message_box()
         self.enable_background = compact_checkbox(
             CheckBox("Bật nhắc nền sau khi lưu lịch")
         )
@@ -152,29 +129,24 @@ class ReminderDialog(CardDialog):
         self.body.addStretch()
 
         info = QHBoxLayout()
-        info.setSpacing(6)
+        info.setSpacing(8)
         info.addWidget(icon_label(Icon.INFO, 14, None, COLORS["text_secondary"]))
         note = QLabel("Gửi theo mốc đã tính khi nhắc nền đang bật, trong 07:00–23:00")
         note.setProperty("role", "hint")
         info.addWidget(note, 1)
         self.footer_left.insertLayout(0, info)
 
-        # Initial text: an existing reminder keeps its own content.
+        # The text comes from the chosen template (no editor, no preview).
         if reminder:
-            self.template.setCurrentIndex(len(self.templates))  # Custom text.
-            self.title.setText(reminder["title"])
+            self.template.setCurrentIndex(len(self.templates))  # Keep it.
         else:
             default = next(
                 (i for i, item in enumerate(self.templates) if item.is_default), 0
             )
             self.template.setCurrentIndex(default)
-            self._apply_template()
             self.link.currentIndexChanged.connect(self.record_changed)
-        self.template.currentIndexChanged.connect(lambda _: self._apply_template())
         self.deadline.dateTimeChanged.connect(self.update_preview)
-        self.deadline.dateTimeChanged.connect(self._deadline_changed)
         self.duration.seconds.textChanged.connect(self.update_preview)
-        self.title.textChanged.connect(self.update_preview)
         self.update_preview()
 
     # Layout helpers -----------------------------------------------------------------
@@ -187,7 +159,7 @@ class ReminderDialog(CardDialog):
             self.body.addSpacing(4)
             self.body.addWidget(rule)
         head = QHBoxLayout()
-        head.setSpacing(10)
+        head.setSpacing(12)
         badge = QLabel(letter)
         badge.setProperty("role", "letter")
         badge.setFixedSize(22, 22)
@@ -231,9 +203,9 @@ class ReminderDialog(CardDialog):
         icon.setFixedSize(36, 36)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         texts = QVBoxLayout()
-        texts.setSpacing(6)
+        texts.setSpacing(8)
         line = QHBoxLayout()
-        line.setSpacing(10)
+        line.setSpacing(12)
         caption = QLabel("THỜI ĐIỂM GỬI THÔNG BÁO DỰ KIẾN:", box)
         caption.setObjectName("notifyCaption")
         self.notify_time = QLabel("—", box)
@@ -254,78 +226,29 @@ class ReminderDialog(CardDialog):
         self.body.addSpacing(4)
         self.body.addWidget(box)
 
-    def _message_box(self):
-        box = QFrame()
-        box.setObjectName("messageBox")
-        outer = QVBoxLayout(box)
-        outer.setContentsMargins(14, 10, 14, 12)
-        outer.setSpacing(8)
-        top = QHBoxLayout()
-        top.setSpacing(6)
-        top.addWidget(icon_label(Icon.VIEW, 14, box, COLORS["text_secondary"]))
-        caption = QLabel("Nội dung gửi qua Telegram và thông báo Windows", box)
-        caption.setProperty("role", "hint")
-        top.addWidget(caption, 1)
-        outer.addLayout(top)
-        card = QFrame(box)
-        card.setObjectName("messageCard")
-        lines = QVBoxLayout(card)
-        lines.setContentsMargins(14, 10, 14, 10)
-        lines.setSpacing(4)
-        heading = QLabel("Xây Dựng Số — Nhắc nhở", card)
-        heading.setObjectName("messageHeading")
-        self.message_text = QLabel(card)
-        self.message_text.setWordWrap(True)
-        self.message_due = QLabel(card)
-        self.message_due.setObjectName("messageDue")
-        code = QLabel("Mã nhắc: được tạo khi lưu lịch", card)
-        code.setProperty("role", "hint")
-        for widget in (heading, self.message_text, self.message_due, code):
-            lines.addWidget(widget)
-        outer.addWidget(card)
-        channels = QHBoxLayout()
-        channels.setSpacing(8)
-        label = QLabel("Kênh gửi:", box)
-        label.setProperty("role", "hint")
-        channels.addWidget(label)
-        channels.addStretch()
-        for name in ("Telegram Bot", "Windows Toast"):
-            chip = OutlineChip(name, "neutral", box)
-            channels.addWidget(chip)
-        outer.addLayout(channels)
-        self.body.addWidget(box)
-
     # Behaviour ---------------------------------------------------------------------
 
-    def _apply_template(self):
+    def message(self):
+        """The text to send: the chosen template filled in, or the kept one."""
         index = self.template.currentIndex()
-        record = self.records_by_id.get(self.link.currentData())
         if index >= len(self.templates):
-            return  # Custom text: keep whatever the user typed.
-        if record is None:
-            self.title.setText("")  # Templates need a linked record.
-            self.applied = None
-            return
-        self.applied = render(
+            return self.kept
+        record = self.records_by_id.get(self.link.currentData())
+        return render(
             self.templates[index].body,
             {
-                "ma_ho_so": record.data.record_code,
-                "ho_ten": record.data.applicant_name,
+                "ma_ho_so": record.data.record_code if record else NO_RECORD,
+                "ho_ten": (record.data.applicant_name if record else "") or NO_RECORD,
                 "han_xu_ly": f"{self._deadline():%d/%m/%Y %H:%M}",
             },
         )
-        self.title.setText(self.applied)
-
-    def _deadline_changed(self, *_):
-        # Keep {{han_xu_ly}} in step while the text is still the untouched template.
-        if self.applied is not None and self.title.text() == self.applied:
-            self._apply_template()
 
     def value(self):
-        if not self.title.text().strip():
-            raise ValidationError("Nội dung nhắc không được để trống.")
+        text = self.message()
+        if not text.strip():
+            raise ValidationError("Mẫu thông báo đang chọn không có nội dung.")
         return dict(
-            title=self.title.text(),
+            title=text,
             lead_seconds=self.duration.value(True),
             deadline_at=self._deadline(),
             record_id=self.link.currentData(),
@@ -345,16 +268,13 @@ class ReminderDialog(CardDialog):
                     initial.strftime("%Y-%m-%d %H:%M:%S"), "yyyy-MM-dd HH:mm:ss"
                 )
             )
-        self._apply_template()
 
     def update_preview(self, *_):
         deadline = self._deadline().replace(tzinfo=LOCAL_ZONE)
-        self.message_text.setText(self.title.text().strip() or "(Chưa có nội dung)")
-        self.message_due.setText(f"Đến hạn: {deadline:%d/%m/%Y %H:%M:%S}")
         try:
             lead = self.duration.value(True)
             result = make_deadline_reminder(
-                self.title.text().strip() or "Xem trước", self._deadline(), lead
+                self.message().strip() or "Xem trước", self._deadline(), lead
             )
         except ValidationError as error:
             self.notify_time.setText("—")

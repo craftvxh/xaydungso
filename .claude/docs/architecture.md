@@ -22,7 +22,7 @@ Phân tách trách nhiệm vừa đủ; không tạo class, interface hay servic
 
 Hướng phụ thuộc: Presentation → Application → Domain; Infrastructure hiện thực các cổng của
 lớp trong. Composition root là `app.py` (GUI) và `worker.py` (nhắc nền) — nơi duy nhất nối
-dependencies. Không ép mapping một-một giữa `docs/modules/` và Python packages.
+dependencies. Không ép mapping một-một giữa tài liệu module và Python packages.
 
 ### Thành phần chính
 
@@ -37,7 +37,8 @@ dependencies. Không ép mapping một-một giữa `docs/modules/` và Python p
 ### Stack
 
 Python 3.12, Astral uv (`uv.lock`), PyQt6 + PyQt6-Fluent-Widgets, SQLite (thư viện chuẩn),
-pytest, Ruff. Icon: Fluent UI System Icons (MIT, đi kèm repository). Đóng gói: PyInstaller
+pytest, Ruff. Xem PDF hướng dẫn: `pypdfium2` (PDFium, BSD/Apache; `infrastructure/pdf_guides.py`, chỉ đọc,
+nối vào `MainWindow` từ `app.py`). Icon: Fluent UI System Icons (MIT, đi kèm repository). Đóng gói: PyInstaller
 (`packaging/build_windows.py`) + bộ cài Inno Setup 7 (`packaging/xaydungso.iss` →
 `dist/xaydungso_setup.exe`, cài theo người dùng, không ký số vì chỉ dùng nội bộ).
 

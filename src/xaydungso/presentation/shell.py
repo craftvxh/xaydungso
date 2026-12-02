@@ -1,11 +1,12 @@
 """Window chrome from the approved design: tinted title bar/sidebar, badges."""
 
 from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QPainter, QPen
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 from qfluentwidgets import (
     InfoBadge,
     InfoBadgePosition,
+    NavigationItemPosition,
     NavigationPushButton,
     NavigationWidget,
     setCustomStyleSheet,
@@ -13,7 +14,7 @@ from qfluentwidgets import (
 from qfluentwidgets.common.icon import drawIcon
 from qfluentwidgets.components.widgets.info_badge import InfoBadgeManager
 
-from xaydungso.presentation.theme import COLORS, qss, ui_font
+from xaydungso.presentation.theme import COLORS, NAV_ITEM_HEIGHT, RADII, qss, ui_font
 
 SUBTITLE = "Giải pháp chuyển đổi số"
 
@@ -57,6 +58,21 @@ def style_shell(window, name: str):
     title_bar.closeBtn.setHoverBackgroundColor(QColor(COLORS["close_hover"]))
     title_bar.closeBtn.setPressedBackgroundColor(QColor(COLORS["close_pressed"]))
 
+    # Rounded content panel: the pages sit on one sheet whose top-left corner
+    # is rounded where it meets the tinted title bar and sidebar (window level,
+    # pages stay transparent so nothing covers the corner or the border).
+    content = window.stackedWidget
+    content.setObjectName("xdsContent")
+    content.setProperty("xdsStyled", True)
+    content.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    sheet = qss(
+        "#xdsContent { background-color: @bg; border: 1px solid @border_subtle;"
+        " border-right: none; border-bottom: none;"
+        " border-top-left-radius: @r_dialog; }"
+        " #xdsContent QStackedWidget { background: transparent; border: none; }"
+    )
+    setCustomStyleSheet(content, sheet, sheet)
+
     navigation = window.navigationInterface
     _tint(navigation, "xdsNavigation")
     _tint(navigation.panel, "xdsNavigationPanel")
@@ -71,7 +87,7 @@ def style_shell(window, name: str):
 class SolidNavItem(NavigationPushButton):
     """Sidebar item: solid primary block when selected (Fluent paints a bar)."""
 
-    HEIGHT, ICON, RADIUS = 40, 20, 8
+    HEIGHT, ICON, RADIUS = NAV_ITEM_HEIGHT, 20, RADII["r_inner"]
 
     def __init__(self, icon, text, parent=None):
         super().__init__(icon, text, True, parent)
@@ -137,6 +153,14 @@ class SolidNavItem(NavigationPushButton):
                 self._text,
             )
         painter.end()
+
+
+def nav_group(window, text, position=NavigationItemPosition.TOP):
+    """Small uppercase group label in the sidebar; Fluent hides it when folded."""
+    header = window.navigationInterface.addItemHeader(text.upper(), position)
+    header.lightTextColor = QColor(COLORS["text_muted"])
+    header.setFont(ui_font("fs_tiny", QFont.Weight.DemiBold))
+    return header
 
 
 class CountBadge(InfoBadge):

@@ -17,13 +17,14 @@ from xaydungso.application.settings import Settings
 from xaydungso.application.templates import Templates
 from xaydungso.core.config import AppSettings
 from xaydungso.core.logging import configure_logging
-from xaydungso.core.paths import data_directory, template_path
+from xaydungso.core.paths import data_directory, guide_directory, template_path
 from xaydungso.infrastructure.dashboard import SqliteDashboard
 from xaydungso.infrastructure.database import Database
 from xaydungso.infrastructure.diagnostics import SqliteDiagnostics
 from xaydungso.infrastructure.image_tools import LazyImageTools
 from xaydungso.infrastructure.maps import SqliteMaps
 from xaydungso.infrastructure.notifications import TelegramNotification
+from xaydungso.infrastructure.pdf_guides import PdfGuides
 from xaydungso.infrastructure.preferences import FilePreferences
 from xaydungso.infrastructure.records import SqliteRecords
 from xaydungso.infrastructure.reminders import SqliteReminders
@@ -49,6 +50,11 @@ def check_telegram(token, chat):
     channel = TelegramNotification(token, chat)
     message = channel.validate_connection()
     return message, channel.chat_name
+
+
+def find_telegram_chat(token):
+    """(chat id, name) of the newest chat that messaged the bot."""
+    return TelegramNotification(token, "").find_chat()
 
 
 def autocad():
@@ -79,6 +85,7 @@ def main() -> int:
         directory,
         template_path(),
         telegram_checker=check_telegram,
+        telegram_finder=find_telegram_chat,
         telegram_tester=lambda token, chat: TelegramNotification(token, chat).send(
             "Xây Dựng Số — Kiểm tra kết nối Telegram", ""
         ),
@@ -126,6 +133,7 @@ def main() -> int:
         startup,
         maps=maps,
         extraction=CoordinateExtractionService(LazyImageTools(), maps, autocad),
+        guides=PdfGuides(guide_directory()),
     )
     set_taskbar_identity(window)  # Taskbar shows the app logo, not Python's.
     window.show()

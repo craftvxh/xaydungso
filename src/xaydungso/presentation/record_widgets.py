@@ -5,7 +5,6 @@ from datetime import datetime
 from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -14,6 +13,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from qfluentwidgets import (
+    ComboBox,
     ScrollArea,
     setCustomStyleSheet,
 )
@@ -25,11 +25,10 @@ from xaydungso.presentation.icons import Icon
 from xaydungso.presentation.theme import (
     COLORS,
     CONTROL_HEIGHT,
+    DETAIL_WIDTH,
     refresh_style,
     styled,
 )
-
-DETAIL_WIDTH = 360
 
 
 def compact_checkbox(checkbox):
@@ -82,95 +81,36 @@ def status_badge(status, parent=None):
     return OutlineChip(status.value, STATUS_TONES[status], parent)
 
 
-class StatusFilter(QFrame):
-    """Segmented Tất cả / Chưa hoàn thành / Đã hoàn thành control with counts."""
+class StatusFilter(ComboBox):
+    """Compact Tất cả / Chưa hoàn thành / Đã hoàn thành dropdown with counts."""
 
-    currentIndexChanged = pyqtSignal(int)
     LABELS = ("Tất cả", *(item.value for item in RecordStatus))
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setObjectName("statusFilter")
-        styled(
-            self,
-            """
-            QFrame#statusFilter { background: transparent; border: none; }
-            QPushButton { background: @surface; border: 1px solid @border;
-                border-radius: 6px; }
-            QPushButton:hover { background: @table_header; }
-            QPushButton:focus { border-color: @accent; }
-            QPushButton:checked { background: @primary; border-color: @primary; }
-            QPushButton:checked:focus { border-color: @accent; }
-            QLabel { background: transparent; color: @text_secondary;
-                font-size: @fs_body; }
-            QLabel[checked="true"] { color: @on_primary; font-weight: 600; }
-            QLabel[role="count"] { background: @sidebar; border-radius: 8px;
-                padding: 0 6px; font-size: @fs_tiny; }
-            QLabel[role="count"][checked="true"] { background: @primary_hover;
-                color: @on_primary; }
-            """,
-        )
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-        self.group = QButtonGroup(self)
-        self.buttons, self.labels, self.counts = [], [], []
-        for index, text in enumerate(self.LABELS):
-            button = QPushButton(self)
-            button.setCheckable(True)
-            button.setFixedHeight(CONTROL_HEIGHT)
-            button.setAccessibleName(text)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            inner = QHBoxLayout(button)
-            inner.setContentsMargins(10, 3, 8, 3)
-            inner.setSpacing(6)
-            label = QLabel(text, button)
-            count = QLabel("0", button)
-            count.setProperty("role", "count")
-            parts = (label, count)
-            for part in parts:
-                part.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-                inner.addWidget(part, 0, Qt.AlignmentFlag.AlignVCenter)
-            self.group.addButton(button, index)
-            layout.addWidget(button)
-            self.buttons.append(button)
-            self.labels.append((label, count))
-        self.buttons[0].setChecked(True)
-        self.group.idClicked.connect(self._clicked)
-        self._restyle()
+        self.counts = [0] * len(self.LABELS)
+        self.addItems(self._texts())
+        self.setCurrentIndex(0)
+        self.setMinimumWidth(200)
+        self.setFixedHeight(CONTROL_HEIGHT)
 
-    def _clicked(self, index):
-        self._restyle()
-        self.currentIndexChanged.emit(index)
-
-    def _restyle(self):
-        for button, parts in zip(self.buttons, self.labels, strict=True):
-            for part in parts:
-                part.setProperty("checked", button.isChecked())
-                part.style().unpolish(part)
-                part.style().polish(part)
-            button.setMinimumWidth(button.layout().sizeHint().width())
-
-    def currentIndex(self):
-        return self.group.checkedId()
-
-    def setCurrentIndex(self, index):
-        if index != self.currentIndex():
-            self.buttons[index].setChecked(True)
-            self._clicked(index)
+    def _texts(self):
+        return [
+            f"{label} ({count})"
+            for label, count in zip(self.LABELS, self.counts, strict=True)
+        ]
 
     def status(self):
         index = self.currentIndex()
         return list(RecordStatus)[index - 1] if index > 0 else None
 
     def text(self, index):
-        label, count = self.labels[index]
-        return f"{label.text()}  {count.text()}"
+        return f"{self.LABELS[index]}  {self.counts[index]}"
 
     def set_counts(self, counts):
-        for (_, label), count in zip(self.labels, counts, strict=True):
-            label.setText(str(count))
-        self._restyle()
+        self.counts = list(counts)
+        for index, text in enumerate(self._texts()):
+            self.setItemText(index, text)
 
 
 class Pager(QWidget):
@@ -185,7 +125,7 @@ class Pager(QWidget):
             """
             QLabel { background: transparent; color: @text_secondary; font-size: @fs_tiny; }
             QPushButton { background: @surface; color: @ink; font-size: @fs_small;
-                border: 1px solid @border; border-radius: 6px; }
+                border: 1px solid @border; border-radius: @r_control; }
             QPushButton:hover { background: @table_header; }
             QPushButton:focus { border-color: @accent; }
             QPushButton:checked { background: @primary; color: @on_primary;
@@ -256,7 +196,7 @@ class RecordDetail(QFrame):
             self,
             """
             QFrame#recordDetail { background: @surface; border: 1px solid @border;
-                border-radius: 10px; }
+                border-radius: @r_panel; }
             QLabel { background: transparent; color: @ink; font-size: @fs_body; }
             QLabel[role="title"] { font-size: @fs_heading; font-weight: 600; }
             QLabel[role="code"] { color: @text_secondary; font-family: @mono;
@@ -271,14 +211,14 @@ class RecordDetail(QFrame):
                 border: none; }
             QWidget#detailBody, QScrollArea { background: transparent; border: none; }
             QPushButton#closeDetail { background: transparent; border: none;
-                border-radius: 4px; }
+                border-radius: @r_small; }
             QPushButton#closeDetail:hover { background: @hover; }
             QPushButton#closeDetail:focus { border: 1px solid @accent; }
             """,
         )
         outer = QVBoxLayout(self)
         outer.setContentsMargins(16, 12, 16, 12)
-        outer.setSpacing(10)
+        outer.setSpacing(12)
 
         header = QHBoxLayout()
         header.setSpacing(8)

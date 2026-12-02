@@ -63,10 +63,12 @@ def test_dashboard_loading_error_recovery_and_navigation():
         assert 'Không tải được' not in page.feedback.text()
 
         service.fail = True
-        page.refresh_button.click()
-        assert all(label.text() == '—' for label in page.metric_values.values())
+        page.refresh_button.click()  # A reload keeps the figures until it ends.
+        assert all(label.text() == '0' for label in page.metric_values.values())
+        assert 'Đang tải' not in page.feedback.text()
         idle()
         assert 'Không tải được' in page.feedback.text()
+        assert all(label.text() == '—' for label in page.metric_values.values())
         page.timer.stop()
         page.close()
     """)
@@ -102,9 +104,10 @@ def test_dashboard_attention_table_overdue_card_and_detail_link():
         while runner.busy:
             assert time.monotonic() < deadline
             QTest.qWait(10)
-        assert page.metric_values['overdue_records'].text() == '1'
+        assert page.metric_values['due_soon'].text() == '1'  # 2 need attention, 1 late.
         assert not page.metric_chips['incomplete_records'].isVisible()  # No % chip.
-        assert page.metric_chips['overdue_records'].isVisible()
+        assert page.metric_chips['due_soon'].text() == '1 quá hạn'
+        assert page.metric_chips['due_soon'].isVisible()
         assert page.attention_count.text() == '2 hồ sơ'
         assert page.attention_table.rowCount() == 2
         assert page.attention_table.item(0, 0).text() == 'HS-021'

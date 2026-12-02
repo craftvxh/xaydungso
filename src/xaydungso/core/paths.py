@@ -16,10 +16,14 @@ def data_directory() -> Path:
 def template_path() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys._MEIPASS) / "templates/so_theo_doi.xlsx"
-    return (
-        Path(__file__).resolve().parents[3]
-        / "docs/modules/excel/templates/so_theo_doi.xlsx"
-    )
+    return Path(__file__).resolve().parents[3] / "templates/so_theo_doi.xlsx"
+
+
+def guide_directory() -> Path:
+    """Per-tab user guides (PDF), shipped with the app."""
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / "guides"
+    return Path(__file__).resolve().parents[3] / "guides"
 
 
 def ocr_models() -> Path:

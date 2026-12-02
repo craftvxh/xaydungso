@@ -17,7 +17,9 @@ from qfluentwidgets.components.widgets.check_box import CheckBoxIcon
 from xaydungso.presentation.icons import colored_icon
 from xaydungso.presentation.theme import (
     COLORS,
+    CONTROL_HEIGHT,
     HEADER_HEIGHT,
+    RADII,
     ROW_HEIGHT,
     TONES,
     qss,
@@ -51,16 +53,15 @@ class PageHeader(QWidget):
             QLabel#pageSubtitle { color: @text_secondary; font-size: @fs_small; }
             """,
         )
+        # Same height and title line on every page, with or without a
+        # subtitle, so the title does not jump when switching pages.
         self.setMinimumHeight(64)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(10)
-        row.addWidget(icon_label(icon, 24, self, COLORS["primary"]))
-        titles = QVBoxLayout()
-        titles.setSpacing(2)
-        titles.addStretch()
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 6, 0, 0)
+        column.setSpacing(2)
         line = QHBoxLayout()
-        line.setSpacing(10)
+        line.setSpacing(12)
+        line.addWidget(icon_label(icon, 24, self, COLORS["primary"]))
         self.title = QLabel(title, self)
         self.title.setObjectName("pageTitle")
         line.addWidget(self.title)
@@ -68,20 +69,43 @@ class PageHeader(QWidget):
         self.extras.setSpacing(8)
         line.addLayout(self.extras)
         line.addStretch()
-        titles.addLayout(line)
+        self.actions = QHBoxLayout()
+        self.actions.setSpacing(8)
+        line.addLayout(self.actions)
+        holder = QWidget(self)
+        holder.setObjectName("pageHeaderLine")
+        holder.setStyleSheet("background: transparent;")
+        holder.setLayout(line)
+        line.setContentsMargins(0, 0, 0, 0)
+        holder.setFixedHeight(CONTROL_HEIGHT)
+        column.addWidget(holder)
         if subtitle:
             note = QLabel(subtitle, self)
             note.setObjectName("pageSubtitle")
-            titles.addWidget(note)
-        titles.addStretch()
-        row.addLayout(titles, 1)
-        self.actions = QHBoxLayout()
-        self.actions.setSpacing(8)
-        row.addLayout(self.actions)
+            note.setContentsMargins(34, 0, 0, 0)  # Under the title, not the icon.
+            column.addWidget(note)
+        column.addStretch()
 
     def add_actions(self, *buttons):
         for button in buttons:
             self.actions.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+
+
+class FeedbackLabel(QLabel):
+    """Page message line that takes no room while empty (pages end level)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWordWrap(True)
+        self.hide()
+
+    def setText(self, text):
+        super().setText(text)
+        self.setVisible(bool(text))
+
+    def clear(self):
+        super().clear()
+        self.hide()
 
 
 class StatCard(QFrame):
@@ -95,10 +119,11 @@ class StatCard(QFrame):
             self,
             """
             QFrame#statCard { background: @surface; border: 1px solid @border;
-                border-radius: 10px; }
+                border-radius: @r_panel; }
             QLabel { background: transparent; color: @ink; }
-            QLabel#statIcon { background: %s; border-radius: 8px; }
+            QLabel#statIcon { background: %s; border-radius: @r_inner; }
             QLabel#statValue { font-size: @fs_stat; font-weight: 600; }
+            QLabel#statValue[over="true"] { color: @danger; }
             QLabel#statLabel { font-size: @fs_body; }
             QLabel#statNote { color: @text_secondary; font-size: @fs_small; }
             """
@@ -212,7 +237,7 @@ class EmptyState(QWidget):
         )
         box = QVBoxLayout(self)
         box.setContentsMargins(24, 16, 24, 24)
-        box.setSpacing(6)
+        box.setSpacing(8)
         box.addStretch()
         self.icon = QLabel(self)
         self.icon.setFixedSize(48, 48)
@@ -297,11 +322,11 @@ class MinimalDelegate(TableItemDelegate):
         if state == Qt.CheckState.Unchecked:
             painter.setPen(QPen(QColor(COLORS["text_placeholder"]), 1.5))
             painter.setBrush(QColor(COLORS["surface"]))
-            painter.drawRoundedRect(rect, 4, 4)
+            painter.drawRoundedRect(rect, RADII["r_small"], RADII["r_small"])
         else:
             painter.setPen(QColor(COLORS["primary"]))
             painter.setBrush(QColor(COLORS["primary"]))
-            painter.drawRoundedRect(rect, 4, 4)
+            painter.drawRoundedRect(rect, RADII["r_small"], RADII["r_small"])
             icon = (
                 CheckBoxIcon.ACCEPT
                 if state == Qt.CheckState.Checked
