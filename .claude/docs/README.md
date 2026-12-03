@@ -49,7 +49,7 @@ Triển khai theo module và thứ tự phụ thuộc; mỗi giai đoạn có te
 | 06 | Ghi sổ Excel có sẵn (14 cột A–N) | Xong — cần kiểm tra khóa file bằng Microsoft Excel thật |
 | 06-S | Cài đặt: Dữ liệu, Telegram, Excel | Xong — chờ nghiệm thu |
 | UI | Giao diện theo thiết kế Stitch, icon Windows 11, hiệu ứng, hộp xác nhận | Xong — tiếp tục chỉnh theo phản hồi |
-| 07 | Kiểm thử tích hợp và đóng gói Windows (`.exe` + bộ cài Inno Setup) | Bộ cài 0.1.0 đã phát hành; 0.2.0 mới build thử `.exe`, chưa cài thử trên máy sạch |
+| 07 | Kiểm thử tích hợp và đóng gói Windows (`.exe` + bộ cài Inno Setup) | Bộ cài 0.1.0, 0.2.0 đã phát hành; 0.2.1 đã build bộ cài, chưa cài thử trên máy sạch |
 | CE | Trích xuất tọa độ, quản lý bản đồ DWG, mở AutoCAD ([kế hoạch](coordinates.md)) | CE-00 xong; CE-01 xong code, test thật trên DWG tạm, chờ đối chiếu DWG thật; CE-02 xong, chờ nghiệm thu; CE-03 → CE-08 xong code và test; chờ ảnh thật, DWG thật, máy sạch |
 | TT | Tính toán theo bảng `tinhtoan` ([đặc tả](calculator.md)) | Xong code và test; chờ người dùng nghiệm thu |
 | Sau | Tạo văn bản Word, tính toán xây dựng chuyên ngành khác | Hoãn — chờ mẫu và quy tắc |
@@ -100,7 +100,7 @@ Windows bằng dữ liệu tạm để so với thiết kế; ứng dụng thậ
 - Gửi Telegram và popup Windows Notification thật theo lịch (Notifications/Focus Assist, máy ngủ/tắt).
 - Khóa file bằng Microsoft Excel thật; xem `so_theo_doi.xlsx` sau khi bỏ STT/đổi tiêu đề G trong Excel.
 - Cảm giác hiệu ứng chuyển động trên máy người dùng.
-- Bộ cài 0.2.0: build `.exe` mới chạy thử bước đóng gói (có PDFium và `guides/`), chưa mở bản `.exe` và chưa cài
-  thử trên máy Windows sạch.
+- Bộ cài 0.2.1: đã build `.exe` và `xaydungso_setup.exe` (có PDFium và `guides/`); chưa cài thử trên máy
+  Windows sạch.
 - Nhắc nền tự chạy qua lối tắt Startup sau khi đăng nhập lại Windows (đã thử mở lối tắt khởi
   động được worker ẩn; chưa thử đăng xuất/đăng nhập thật).

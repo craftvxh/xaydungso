@@ -1,6 +1,6 @@
 [project]
 name = "xaydungso"
-version = "0.2.0"
+version = "0.2.1"
 description = "Xây Dựng Số — local-first desktop application"
 readme = "README.md"
 authors = [
