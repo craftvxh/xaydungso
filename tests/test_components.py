@@ -247,7 +247,7 @@ sip.delete(empty)
     )
 
 
-def test_minimal_table_has_only_horizontal_lines_and_a_solid_selection():
+def test_minimal_table_has_row_and_column_lines_and_a_solid_selection():
     run_python(
         SETUP
         + """
@@ -274,9 +274,20 @@ assert not table.showGrid() and not table.alternatingRowColors()
 assert table.horizontalHeader().height() == 40 and table.rowHeight(0) == 44
 image = table.viewport().grab().toImage()
 edge = table.columnViewportPosition(1)
-middle = [image.pixelColor(x, 22).name() for x in range(edge - 3, edge + 3)]
-assert set(middle) == {COLORS['surface']}, middle  # No column line.
-assert image.pixelColor(edge, 43).name() == COLORS['border_subtle']
+line = COLORS['border_subtle']
+assert image.pixelColor(edge - 1, 22).name() == line  # Column line.
+assert image.pixelColor(edge - 3, 22).name() == COLORS['surface']
+assert image.pixelColor(edge + 2, 22).name() == COLORS['surface']
+last = table.columnViewportPosition(2) + table.columnWidth(2) - 1
+assert image.pixelColor(last, 22).name() == COLORS['surface']  # None at the end.
+assert image.pixelColor(edge, 43).name() == line
+table.setColumnHidden(2, True)
+QTest.qWait(20)
+image = table.viewport().grab().toImage()
+end = table.columnViewportPosition(1) + table.columnWidth(1) - 1
+assert image.pixelColor(end, 22).name() == COLORS['surface']  # Last visible.
+table.setColumnHidden(2, False)
+QTest.qWait(20)
 table.selectRow(1)
 QTest.qWait(20)
 image = table.viewport().grab().toImage()
