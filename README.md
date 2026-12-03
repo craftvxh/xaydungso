@@ -4,10 +4,10 @@
 qua Telegram / Windows, ghi sổ theo dõi Excel, tính chỉ tiêu xây dựng và trích xuất tọa độ sang AutoCAD.
 Chạy cục bộ, không cần máy chủ hay đăng nhập.
 
-> **Trạng thái (0.2.0):** Đã có Tổng quan, Quản lý hồ sơ, Nhắc nhở (kèm mẫu thông báo), ghi sổ Excel,
+> **Trạng thái (0.2.1):** Đã có Tổng quan, Quản lý hồ sơ, Nhắc nhở (kèm mẫu thông báo), ghi sổ Excel,
 > Trích xuất tọa độ, Tính toán, Cài đặt và nút **Hướng dẫn** (PDF) ở mỗi tab. Kiểm thử tự động đạt trên
 > Windows. Chưa nghiệm thu: gửi Telegram/popup Windows thật với cấu hình chính, khóa file bằng Microsoft
-> Excel thật, trích xuất tọa độ với ảnh và bản đồ DWG thật, bộ cài 0.2.0 trên máy Windows sạch.
+> Excel thật, trích xuất tọa độ với ảnh và bản đồ DWG thật, bộ cài 0.2.1 trên máy Windows sạch.
 > Tạo văn bản Word đang hoãn.
 
 ## Chức năng

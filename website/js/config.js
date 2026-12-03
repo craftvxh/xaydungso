@@ -19,5 +19,5 @@
 window.XDS_CONFIG = {
   REPO: 'craftvxh/xaydungso',
   RELEASE_ASSET: 'xaydungso_setup.exe',
-  VERSION_LABEL: 'Phiên bản 0.2.0', // khớp version trong pyproject.toml và packaging/xaydungso.iss
+  VERSION_LABEL: 'Phiên bản 0.2.1', // khớp version trong pyproject.toml và packaging/xaydungso.iss
 };
