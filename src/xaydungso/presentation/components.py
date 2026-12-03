@@ -274,7 +274,7 @@ class EmptyState(QWidget):
 
 
 class MinimalDelegate(TableItemDelegate):
-    """Row backgrounds, one thin line under each row and 16px checkboxes."""
+    """Row backgrounds, thin row and column lines and 16px checkboxes."""
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
@@ -292,9 +292,10 @@ class MinimalDelegate(TableItemDelegate):
             painter.fillRect(rect, QColor(COLORS["selected"]))
         elif index.row() == self.hoverRow:
             painter.fillRect(rect, QColor(COLORS["table_header"]))
-        painter.fillRect(
-            rect.x(), rect.bottom(), rect.width(), 1, QColor(COLORS["border_subtle"])
-        )
+        line = QColor(COLORS["border_subtle"])
+        painter.fillRect(rect.x(), rect.bottom(), rect.width(), 1, line)
+        if not self._last_column(index.column()):
+            painter.fillRect(rect.right(), rect.y(), 1, rect.height(), line)
         # Cell tables show the current cell; row tables already show the row.
         cells = (
             self.parent().selectionBehavior()
@@ -306,6 +307,15 @@ class MinimalDelegate(TableItemDelegate):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -1.5))
             painter.restore()
+
+    def _last_column(self, column) -> bool:
+        """The right-most visible column gets no line (the frame closes it)."""
+        header = self.parent().horizontalHeader()
+        for visual in range(header.count() - 1, -1, -1):
+            logical = header.logicalIndex(visual)
+            if not header.isSectionHidden(logical):
+                return logical == column
+        return True
 
     def _drawIndicator(self, painter, option, index):
         pass  # The selected row has its own background.
@@ -337,7 +347,7 @@ class MinimalDelegate(TableItemDelegate):
 
 
 def minimal_table(table, *, row=ROW_HEIGHT, inset=TEXT_INSET):
-    """Minimal table: tinted header, thin lines between rows, no column lines."""
+    """Minimal table: tinted header, thin lines between rows and columns."""
     table.setItemDelegate(MinimalDelegate(table))
     table.setShowGrid(False)
     table.setAlternatingRowColors(False)
@@ -357,7 +367,10 @@ def minimal_table(table, *, row=ROW_HEIGHT, inset=TEXT_INSET):
         " QHeaderView::section { background-color: @table_header;"
         " color: @text_secondary; font-family: @font; font-size: @fs_tiny;"
         " font-weight: 600; border: none; border-bottom: 1px solid @border_subtle;"
+        " border-right: 1px solid @border_subtle;"
         f" padding-left: {inset}px; padding-right: 8px; }}"
+        " QHeaderView::section:last, QHeaderView::section:only-one"
+        " { border-right: none; }"
     )
     setCustomStyleSheet(table, sheet, sheet)
     return table

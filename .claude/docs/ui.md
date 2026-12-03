@@ -135,7 +135,7 @@ Xem [Dashboard](dashboard.md#tổng-quan-dashboard): 4 thẻ, vùng 65:35 với 
   (hàng phẳng): ô tìm kiếm có nút xóa, hộp chọn trạng thái kèm số lượng (`Tất cả (40)`), khoảng
   trống, **Mở sổ Excel**, **Tải lại**. Không còn nhãn tổng số (đã có ở chân bảng và hộp chọn).
 - Bảng (thứ tự người dùng chọn): ô tick, mã, họ tên, số điện thoại, địa chỉ, ngày tiếp nhận,
-  hạn xử lý, ngày hẹn trả, giao nhận, trạng thái (chip viền). Không kẻ cột; cuộn ngang khi bảng
+  hạn xử lý, ngày hẹn trả, giao nhận, trạng thái (chip viền). Kẻ cột mảnh như mọi bảng; cuộn ngang khi bảng
   rộng hơn khung, phần dư chia cho Họ tên / Địa chỉ khi khung rộng hơn; kéo được độ rộng cột.
   Hạn đã qua của hồ sơ chưa hoàn thành hiển thị đỏ đậm. Phân trang 14 dòng; tìm kiếm/đổi bộ lọc
   về trang 1.
