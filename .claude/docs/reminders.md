@@ -6,11 +6,13 @@ Hướng dẫn chạy/khắc phục sự cố: [bên dưới](#nhắc-nhở--v�
 
 ### Tổng quan
 
-- Module Nhắc nhở **tự quản lý lịch**: hồ sơ chỉ lưu thông tin và hạn xử lý; lưu/sửa hồ sơ
-  không tạo, sửa hay hủy lịch.
+- Module Nhắc nhở **tự quản lý lịch**: lưu/sửa hồ sơ không tạo hay hủy lịch. Ngoại lệ (người
+  dùng yêu cầu 15/12/2026): sửa **hạn xử lý** của hồ sơ thì các lịch liên kết hồ sơ đó **đi theo
+  hạn mới** — xem [Lịch đi theo hạn hồ sơ](#lịch-đi-theo-hạn-hồ-sơ).
 - Người dùng tạo lịch tại **Nhắc nhở → Tạo nhắc nhở** (hoặc nút chuông trong khung chi tiết
   hồ sơ). Lịch có thể liên kết một hồ sơ (gợi ý hạn xử lý ban đầu) hoặc độc lập.
-- Mỗi lịch giữ hạn xử lý và khoảng báo trước của riêng nó; sửa hồ sơ sau đó không đổi lịch.
+- Mỗi lịch giữ hạn xử lý và khoảng báo trước của riêng nó (có thể khác hạn hồ sơ khi tạo/sửa
+  lịch); khi hạn hồ sơ đổi, lịch chưa gửi nhận hạn của hồ sơ.
 - Gửi qua **Telegram** và **Windows Notification**, trạng thái và thử lại riêng từng kênh.
 - Tiến trình nhắc nền (worker) độc lập Qt và Excel; chạy tiếp khi đóng cửa sổ nếu đã bật
   và máy còn bật. Excel không có cột giờ nhắc và không điều khiển việc gửi.
@@ -48,12 +50,29 @@ Hướng dẫn chạy/khắc phục sự cố: [bên dưới](#nhắc-nhở--v�
 - Lịch tự động cũ (trước schema v5) được giữ nguyên ID, hạn, lịch sử và quản lý như lịch thường.
   Lịch legacy kiểu `start_at + duration` được giữ, không tự đổi thành hạn giả.
 
+### Lịch đi theo hạn hồ sơ
+
+Người dùng chọn 15/12/2026. Khi lưu hồ sơ có hạn xử lý khác hạn của lịch liên kết, trong cùng
+transaction lưu hồ sơ:
+
+- Chỉ áp dụng lịch liên kết hồ sơ, **chưa hủy**, có khoảng báo trước (không phải lịch legacy
+  `start_at + duration`) và **chưa có kênh nào đã gửi hoặc đang gửi** (cùng điều kiện như Sửa lịch).
+- Lịch nhận hạn mới, giữ khoảng báo trước, tính lại giờ gửi như khi lưu lịch lúc đó (khung
+  07:00–23:00, mốc đã qua → 07:00 hôm sau), đặt lại các kênh về chờ gửi (kể cả kênh đang lỗi).
+- Trong nội dung đã lưu, chuỗi hạn cũ `dd/mm/yyyy hh:mm` (do biến `{{han_xu_ly}}`) được thay
+  bằng hạn mới; phần còn lại giữ nguyên.
+- Xóa trống hạn xử lý hồ sơ: lịch giữ nguyên. Đổi trạng thái hay trường khác: lịch không đổi.
+
 ### Mẫu nội dung thông báo
 
 Người dùng duyệt 19/11/2026 (bản Stitch "Cấu hình"):
 
 - Quản lý tại **Nhắc nhở → Cấu hình**: danh sách, tìm kiếm, thêm/sửa/xóa, đặt mặc định, xem
-  trước Telegram/Windows. Cấu hình Telegram nằm ở **Cài đặt**.
+  trước Telegram/Windows. Khung **Xem trước thông báo** hiện **nguyên văn** ô nội dung (giữ `{{biến}}`, không thêm dòng
+  tiêu đề hay Đến hạn; Telegram/Windows chỉ đổi khung người gửi) theo yêu cầu 15/12/2026.
+  Sửa mẫu: bấm thẻ mẫu hoặc nút **Sửa** (bút chì) trên thẻ — mở mẫu ở
+  khung chỉnh sửa, chọn sẵn tên mẫu; **Lưu mẫu** ghi đè mẫu đó (lịch đã tạo không đổi). Thêm nút
+  Sửa theo yêu cầu 15/12/2026. Cấu hình Telegram nằm ở **Cài đặt**.
 - Nội dung là **văn bản thường nhiều dòng** (emoji, gạch đầu dòng, đường kẻ); không in đậm/
   nghiêng vì Telegram gửi văn bản thường và thông báo Windows không hiển thị định dạng.
 - Biến: `{{ma_ho_so}}`, `{{ho_ten}}`, `{{han_xu_ly}}` (`dd/mm/yyyy hh:mm`, theo hạn trong form).
@@ -70,9 +89,9 @@ Người dùng duyệt 19/11/2026 (bản Stitch "Cấu hình"):
 
 ### Nội dung gửi
 
-Cả hai kênh gửi: tiêu đề `Xây Dựng Số — Nhắc nhở`, nội dung lịch, `Đến hạn: dd/mm/yyyy HH:MM:SS`
-và `Mã nhắc: <id>`. Telegram nhận tất cả thành một tin (tối đa 4096 ký tự, phần dài bị rút gọn
-nhưng giữ mã nhắc); Windows hiển thị tiêu đề in đậm và phần còn lại.
+Cả hai kênh gửi: tiêu đề `Xây Dựng Số — Nhắc nhở`, nội dung lịch và `Đến hạn: dd/mm/yyyy HH:MM:SS`
+(bỏ dòng `Mã nhắc: <id>` theo yêu cầu 15/12/2026). Telegram nhận tất cả thành một tin (tối đa
+4096 ký tự, phần dài bị rút gọn nhưng giữ dòng Đến hạn); Windows hiển thị tiêu đề in đậm và phần còn lại.
 
 ### Telegram
 
@@ -168,6 +187,10 @@ Dùng Windows PowerShell 5.1 có sẵn và WinRT `ToastNotificationManager`, đ�
 `xaydungso` trong HKCU (không cần admin). Nội dung XML được escape và mã hóa base64, không nội
 suy thành lệnh PowerShell; kiểm tra exit code, timeout 20 giây.
 
+Trạng thái bật/tắt (`ToastNotifier.Setting`) thường không đọc được với app không đóng gói (lỗi
+0x80070490, PowerShell trả rỗng): khi đó vẫn gửi; chỉ chặn khi Windows báo rõ giá trị khác
+`Enabled` (sửa 15/12/2026 — trước đó mọi lần gửi Windows đều lỗi trên máy người dùng).
+
 `sent` nghĩa là Windows đã nhận yêu cầu, không chứng minh popup đã hiện hay người dùng đã đọc.
 Cần kiểm tra thực tế: Notifications/Focus Assist, tên ứng dụng, bản đóng gói. Ngoài Windows
 kênh này báo thất bại (không giả thành công).
@@ -178,4 +201,4 @@ Nguồn: [ToastNotificationManager](https://learn.microsoft.com/en-us/uwp/api/wi
 Claim từng kênh dùng lease 60 giây và token. Tiến trình chết trước khi ghi kết quả → lease hết
 hạn cho phép thử lại. Nếu kênh đã nhận tin nhưng tiến trình chết trước khi lưu `sent`, có thể
 gửi trùng. Không có transaction phân tán với Telegram/Windows nên **không** bảo đảm
-exactly-once; mã nhắc trong nội dung giúp nhận biết các lần gửi cùng lịch.
+exactly-once. Nội dung không còn mã nhắc, nên tin trùng chỉ nhận ra qua nội dung và giờ hạn giống nhau.
