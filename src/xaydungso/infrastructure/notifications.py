@@ -152,7 +152,7 @@ class TelegramNotification:
                 self._validated = False
         if not self._validated:
             self.validate_connection()
-        # Telegram's limit is 4096 characters. Keep the identifier at the end visible.
+        # Telegram's limit is 4096 characters. Keep the deadline line at the end visible.
         text = f"{title}\n{message}"
         if len(text) > 4096:
             text = text[:3800] + "\n…\n" + text[-200:]
@@ -181,7 +181,10 @@ try {
   $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
   $xml.LoadXml([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('PAYLOAD')))
   $notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('xaydungso')
-  if ($notifier.Setting.ToString() -ne 'Enabled') { throw 'Notifications disabled' }
+  # Unpackaged apps often cannot read Setting (0x80070490 "Element not found";
+  # PowerShell then yields $null): only a readable non-Enabled value blocks.
+  $setting = $notifier.Setting
+  if ($null -ne $setting -and "$setting" -ne 'Enabled') { throw 'Notifications disabled' }
   $notifier.Show([Windows.UI.Notifications.ToastNotification]::new($xml))
   exit 0
 } catch { exit 1 }

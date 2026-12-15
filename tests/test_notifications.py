@@ -191,3 +191,11 @@ def test_find_chat_returns_newest_chat_that_wrote_to_the_bot(monkeypatch):
         transport.find_chat()
     with pytest.raises(NotificationError, match="Bot Token"):
         notifications.TelegramNotification("", "").find_chat()
+
+
+def test_windows_unreadable_setting_does_not_block_the_toast():
+    # Unpackaged apps often get $null for ToastNotifier.Setting (0x80070490); only
+    # a readable value other than Enabled may stop the toast.
+    script = notifications.windows_script("Tiêu đề", "Nội dung")
+    assert ".Setting.ToString()" not in script
+    assert "$null -ne $setting -and \"$setting\" -ne 'Enabled'" in script
