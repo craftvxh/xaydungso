@@ -102,7 +102,7 @@ class ReminderEngine:
                 )
                 self.channels[delivery.channel].send(
                     "Xây Dựng Số — Nhắc nhở",
-                    f"{delivery.title}\nĐến hạn: {deadline:%d/%m/%Y %H:%M:%S}\nMã nhắc: {delivery.reminder_id}",
+                    f"{delivery.title}\nĐến hạn: {deadline:%d/%m/%Y %H:%M:%S}",
                 )
             except Exception as error:
                 # Never persist transport exceptions: URLs may contain bot credentials.

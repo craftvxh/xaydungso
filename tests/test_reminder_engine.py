@@ -58,7 +58,9 @@ def test_due_once_per_channel_retry_and_restart(database):
     assert all(
         result["state"] == "sent" for result in store.list()[0]["deliveries"].values()
     )
-    assert reminder.id in telegram.calls[0][1]
+    message = telegram.calls[0][1]
+    assert message.startswith("Lịch thử\nĐến hạn: ")
+    assert reminder.id not in message and "Mã nhắc" not in message
 
 
 def test_safe_telegram_diagnostic_is_visible_on_delivery(database):

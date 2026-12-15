@@ -1,8 +1,8 @@
 """Nhắc nhở > Cấu hình: manage notification templates (Stitch "Cấu hình" export)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -26,7 +26,7 @@ from qfluentwidgets import (
 
 from xaydungso.domain.records import ValidationError
 from xaydungso.domain.reminders import LOCAL_ZONE
-from xaydungso.domain.templates import VARIABLES, Template, render
+from xaydungso.domain.templates import VARIABLES, Template
 from xaydungso.presentation.components import DotStatus, PageHeader, icon_label
 from xaydungso.presentation.confirm import ConfirmBox
 from xaydungso.presentation.icons import Icon
@@ -41,7 +41,6 @@ from xaydungso.presentation.theme import (
     styled,
 )
 
-HEADING = "Xây Dựng Số — Nhắc nhở"  # Same title the worker sends.
 EMOJI = ("🔔", "📁", "👤", "📅", "⚠️", "✅", "❗")
 DIVIDER = "────────────"
 
@@ -91,15 +90,6 @@ QPushButton[role="segment"]:checked { background: @primary; color: @on_primary;
 QFrame#segmentBox { background: @table_header; border: 1px solid @border_subtle;
     border-radius: @r_inner; }
 """
-
-
-def sample_values():
-    deadline = datetime.now(LOCAL_ZONE) + timedelta(days=1)
-    return {
-        "ma_ho_so": "CPXD-2026-0089",
-        "ho_ten": "Nguyễn Văn Hùng",
-        "han_xu_ly": deadline.strftime("%d/%m/%Y %H:%M"),
-    }
 
 
 def ago(timestamp):
@@ -379,7 +369,8 @@ class TemplatesPage(QWidget):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         sample = QLabel(
-            "Dữ liệu minh họa; khi tạo lịch, biến được thay bằng hồ sơ thật.", bubble
+            "Khi tạo lịch, các biến {{...}} được thay bằng thông tin hồ sơ thật.",
+            bubble,
         )
         sample.setProperty("role", "small")
         bubble_box.addLayout(top)
@@ -487,7 +478,15 @@ class TemplatesPage(QWidget):
         if template.is_default:
             chip = QLabel("Mặc định", card)
             chip.setProperty("role", "defaultChip")
-            top.addWidget(chip)
+            top.addWidget(chip, 0, Qt.AlignmentFlag.AlignVCenter)
+        edit = TransparentToolButton(Icon.EDIT, card)
+        style_button(edit, "tertiary", compact=True)
+        edit.setIconSize(QSize(14, 14))
+        edit.setFixedSize(28, 28)
+        edit.setToolTip("Sửa mẫu")
+        edit.clicked.connect(lambda _, t=template: self._edit_card(t))
+        card.edit_button = edit
+        top.addWidget(edit, 0, Qt.AlignmentFlag.AlignVCenter)
         first = next((line for line in template.body.splitlines() if line.strip()), "")
         preview = QLabel(first, card)
         preview.setProperty("role", "muted")
@@ -518,6 +517,13 @@ class TemplatesPage(QWidget):
             self._edit(template)
         else:
             self._mark_selected()
+
+    def _edit_card(self, template):
+        """Sửa button: open the template in the editor and focus its name."""
+        self._choose(template)
+        if self.current is not None and self.current.id == template.id:
+            self.name.setFocus()
+            self.name.selectAll()
 
     def _confirm_discard(self):
         if not self.dirty:
@@ -592,23 +598,19 @@ class TemplatesPage(QWidget):
         self.body.setFocus()
 
     def _preview(self):
-        text = render(
-            self.body.toPlainText().strip() or "(Chưa có nội dung)", sample_values()
-        )
-        due = (datetime.now(LOCAL_ZONE) + timedelta(days=1)).strftime(
-            "%d/%m/%Y %H:%M:%S"
-        )
-        lines = [text, f"Đến hạn: {due}", "Mã nhắc: (tạo khi lưu lịch)"]
+        # Exactly the editor text (user request 15/12/2026): variables stay as
+        # {{...}}; no sample values, heading or deadline line are added.
+        text = self.body.toPlainText() or "(Chưa có nội dung)"
         telegram = self.telegram_mode.isChecked()
         self.bot_chip.setVisible(telegram)
         self.preview_sender.setText("Xây Dựng Số Bot" if telegram else "Xây Dựng Số")
         self.preview_time.setText(
             f"Hôm nay {datetime.now(LOCAL_ZONE):%H:%M}" if telegram else "Bây giờ"
         )
-        # Telegram shows the heading as the first line; a toast shows it in bold.
-        heading = f"<b>{HEADING}</b>" if not telegram else HEADING
-        body = "<br>".join(_escape(line) for line in "\n".join(lines).split("\n"))
-        self.preview_text.setText(f"{heading}<br>{body}")
+        # pre-wrap keeps the editor's spaces and line breaks as typed.
+        self.preview_text.setText(
+            f'<div style="white-space: pre-wrap">{_escape(text)}</div>'
+        )
 
     def _save(self):
         try:

@@ -87,7 +87,11 @@ def test_templates_page_edit_add_default_and_delete():
         idle()
         assert len(page.cards) == 4 and page.count.text() == '4 mẫu'
         assert page.current.is_default and not page.dirty
-        assert 'CPXD-2026-0089' in page.preview_text.text()  # Sample values.
+        preview = page.preview_text.text()  # Same text as the editor.
+        assert '{{ma_ho_so}}' in preview and 'CPXD-2026-0089' not in preview
+        assert 'Đến hạn' not in preview and 'Mã nhắc' not in preview
+        page.body.setPlainText('A <b>  {{ho_ten}}\\nB')
+        assert page.preview_text.text().endswith('A &lt;b&gt;  {{ho_ten}}\\nB</div>')
         page.delete_button.click()  # Default template is protected.
         assert 'mặc định' in page.error.text()
         page.body.setPlainText('Sửa {{ho_ten}}')
@@ -111,6 +115,13 @@ def test_templates_page_edit_add_default_and_delete():
 
         old = next(card for card in page.cards if card.template_id == items[1].id)
         old.click()  # Not dirty: switches without asking.
+        assert page.current.id == items[1].id
+
+        other = next(card for card in page.cards if card.template_id == items[2].id)
+        other.edit_button.click()  # Sửa button opens that template in the editor.
+        assert page.current.id == items[2].id and page.name.text() == items[2].name
+        assert page.name.selectedText() == items[2].name and not page.dirty
+        old.edit_button.click()
         assert page.current.id == items[1].id
         module.ConfirmBox.exec = lambda self: 1
         page.delete_button.click()
