@@ -42,34 +42,68 @@ def test_deadline_validation(values):
         RecordData("001", "Test", **values)
 
 
-def test_record_changes_do_not_create_or_change_reminders(database):
-    repo = SqliteRecords(database)
-    store = SqliteReminders(database)
-    record = repo.save(
+def test_record_save_never_creates_reminders(database):
+    SqliteRecords(database).save(
         RecordData("001", "Test", deadline_at="2099-11-18T09:00:00+07:00")
     )
-    assert store.list() == []
+    assert SqliteReminders(database).list() == []
+
+
+def _linked(database, deadline="2099-11-18T09:00:00+07:00"):
+    repo, store = SqliteRecords(database), SqliteReminders(database)
+    record = repo.save(RecordData("001", "Test", deadline_at=deadline))
     reminder = Reminders(store).save(
-        "Manual schedule",
+        "Hồ sơ 001 hạn 18/11/2099 09:00",
         deadline_at=datetime(2099, 11, 18, 9),
         lead_seconds=3600,
         record_id=record.id,
     )
-    original = store.list()[0]
-    changed = repo.save(
-        replace(record.data, deadline_at="2099-11-19T09:00:00+07:00", notes="Updated"),
-        record.id,
+    return repo, store, record, reminder
+
+
+def test_unsent_reminders_follow_record_deadline(database):
+    repo, store, record, reminder = _linked(database)
+    created = store.list()[0]["created_at"]
+    repo.save(replace(record.data, deadline_at="2099-11-20T15:30:00+07:00"), record.id)
+    row = store.list()[0]
+    assert row["id"] == reminder.id and row["lead_seconds"] == 3600
+    assert local_time(datetime.fromisoformat(row["deadline_at"])) == local_time(
+        datetime(2099, 11, 20, 15, 30)
     )
-    assert store.list() == [original]
-    Reminders(store).save(
-        "Edited separately",
-        deadline_at=datetime(2099, 11, 19, 9),
-        lead_seconds=7200,
+    assert local_time(datetime.fromisoformat(row["notify_at"])) == local_time(
+        datetime(2099, 11, 20, 14, 30)
+    )
+    assert row["title"] == "Hồ sơ 001 hạn 20/11/2099 15:30"
+    assert row["created_at"] == created
+    assert {d["state"] for d in row["deliveries"].values()} == {"pending"}
+
+
+def test_sent_cancelled_and_cleared_deadline_keep_reminders(database):
+    repo, store, record, reminder = _linked(database)
+    with database.connect() as connection, connection:
+        connection.execute(
+            "UPDATE reminder_deliveries SET state='sent' WHERE reminder_id=? AND channel='windows'",
+            (reminder.id,),
+        )
+    other = Reminders(store).save(
+        "Đã hủy",
+        deadline_at=datetime(2099, 11, 18, 9),
+        lead_seconds=3600,
         record_id=record.id,
-        reminder_id=reminder.id,
     )
-    assert store.list()[0]["lead_seconds"] == 7200
-    assert repo.get(record.id) == changed
+    store.cancel(other.id)
+    before = store.list()
+    repo.save(replace(record.data, deadline_at="2099-11-25T09:00:00+07:00"), record.id)
+    assert store.list() == before
+    repo.save(replace(record.data, deadline_at=""), record.id)
+    assert store.list() == before
+
+
+def test_cleared_deadline_keeps_unsent_reminder(database):
+    repo, store, record, _ = _linked(database)
+    before = store.list()
+    repo.save(replace(record.data, deadline_at="", notes="x"), record.id)
+    assert store.list() == before
     repo.delete(record.id)
     assert store.list()[0]["cancelled"] == 1
 

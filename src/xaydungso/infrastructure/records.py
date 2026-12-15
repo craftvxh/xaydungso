@@ -12,6 +12,7 @@ from xaydungso.domain.records import (
     RecordStatus,
 )
 from xaydungso.infrastructure.database import Database
+from xaydungso.infrastructure.reminders import follow_record_deadline
 
 FIELDS = tuple(field.name for field in fields(RecordData))
 
@@ -86,6 +87,9 @@ class SqliteRecords:
                     )
                     if cursor.rowcount != 1:
                         raise RecordNotFound("Hồ sơ không còn tồn tại.")
+                    # A cleared deadline keeps existing reminders (user rule 15/12/2026).
+                    if data.deadline_at:
+                        follow_record_deadline(connection, record_id, data.deadline_at)
         except sqlite3.IntegrityError as error:
             if "records.record_code" in str(error):
                 raise DuplicateRecordCode(

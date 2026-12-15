@@ -20,8 +20,9 @@ Stack: Python 3.12 · PyQt6 · PyQt6-Fluent-Widgets · SQLite · uv · pytest ·
   and no replace-all mode.
 - Never: Excel → SQLite import/sync, cloud integration, database backup/restore.
 - Record statuses: `Chưa hoàn thành`, `Đã hoàn thành`. Deletion is permanent (no soft delete).
-- Record CRUD never creates or edits reminders; Reminders owns scheduling (absolute deadline minus
-  a user-selected lead interval). Excel has no reminder-time column.
+- Record CRUD never creates reminders; Reminders owns scheduling (absolute deadline minus
+  a user-selected lead interval). Exception (user, 15/12/2026): changing a record's deadline moves
+  its unsent linked reminders to the new deadline (`reminders.md`). Excel has no reminder-time column.
 - Do not modify unrelated files; never commit or push automatically.
 
 ## Document routing (`.claude/docs/`, one file per topic)

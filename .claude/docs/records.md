@@ -17,8 +17,9 @@ Schema chi tiết: [schema.md](#schema-sqlite).
   chọn; không tự chuyển khi đóng dấu, ký nhận hay quá hạn.
 - Xóa là **xóa vĩnh viễn** sau xác nhận; không có cờ xóa mềm. Xóa hồ sơ hủy các lịch nhắc
   liên quan còn kênh chưa gửi (giữ lịch sử gửi).
-- Lưu/sửa hồ sơ **không tạo hoặc sửa lịch nhắc** — lịch thuộc module
-  [Nhắc nhở](reminders.md#nhắc-nhở--quy-tắc-nghiệp-vụ).
+- Lưu/sửa hồ sơ **không tạo lịch nhắc** — lịch thuộc module
+  [Nhắc nhở](reminders.md#nhắc-nhở--quy-tắc-nghiệp-vụ). Sửa hạn xử lý thì các lịch chưa gửi của
+  hồ sơ đi theo hạn mới ([quy tắc](reminders.md#lịch-đi-theo-hạn-hồ-sơ), 15/12/2026).
 
 ### Ngày giờ trong form
 
