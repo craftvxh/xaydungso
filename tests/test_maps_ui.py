@@ -35,7 +35,7 @@ class Cad:
         if self.error: raise self.error
     def open_document(self, path):
         self.calls.append(str(path))
-        return CadDocument(False, True)
+        return CadDocument(False, False)
 
 
 service = MapService(SqliteMaps(db), Cad)
@@ -158,7 +158,7 @@ QTest.qWait(50)
 assert 'Đang mở' in page.feedback.text()
 assert not any(b.isEnabled() for b in tab.actions + [tab.add_button])
 Cad.gate.set(); idle(runner)
-assert Cad.calls == [second] and 'chỉ đọc' in page.feedback.text()
+assert Cad.calls == [second] and 'trong AutoCAD' in page.feedback.text()
 assert Cad.threads[0] != threading.get_ident()
 assert all(b.isEnabled() for b in tab.actions + [tab.add_button])
 

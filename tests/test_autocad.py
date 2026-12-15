@@ -164,8 +164,8 @@ def test_full_flow_never_saves(cad, dwg):
         assert service.check_location(coordinates) == []
         assert service.draw_polygon(coordinates) == "2A"
         service.zoom_to_coordinates(coordinates)
-    assert not result.already_open and result.read_only
-    assert cad.calls("Open") == [("Open", str(dwg), True)]
+    assert not result.already_open and not result.read_only
+    assert cad.calls("Open") == [("Open", str(dwg), False)]
     [line] = cad.drawn
     assert line.vertices == FLAT and line.Closed is True
     [(_, low, high)] = cad.calls("ZoomWindow")

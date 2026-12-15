@@ -87,8 +87,9 @@ Không thêm thư viện hình học trực tiếp: kiểm tra đa giác viết 
 3. **Một luồng dùng chung:** OCR/COM lâu sẽ chặn lưu hồ sơ. Module dùng `TaskRunner` riêng; `closeEvent` phải
    kiểm tra cả hai. `closeEvent` gọi `currentWidget().feedback` nên trang mới phải có `feedback`.
 4. **Quyền admin:** AutoCAD chạy elevated thì app thường không thấy qua Running Object Table.
-5. **Bản vẽ đang mở sẵn:** tái sử dụng nghĩa là Polyline nằm trong bản vẽ người dùng đang có quyền ghi; app
-   không lưu nhưng người dùng có thể bấm Ctrl+S.
+5. **Quyền ghi:** bản đồ mở có quyền ghi (hoặc tái sử dụng bản đang mở) nên Polyline nằm trong bản vẽ ghi được;
+   app không lưu nhưng người dùng có thể bấm Ctrl+S hoặc "Yes" khi đóng. AutoCAD tạo `.dwl`/`.dwl2` cạnh file;
+   file có thuộc tính Read-only hoặc đang bị người khác mở thì AutoCAD vẫn mở chỉ đọc (`CadDocument.read_only`).
 6. **Hệ tọa độ:** vẽ bằng `AddLightWeightPolyline` trong Model Space, tránh UCS/OSNAP của `_PLINE`. Không thể
    suy ra múi/kinh tuyến trục VN-2000 từ con số. Đọc `INSUNITS`, `EXTMIN/EXTMAX` để cảnh báo, không tự đổi đơn
    vị hay tịnh tiến. DWG thật phải được đối chiếu thủ công.
@@ -122,7 +123,7 @@ không phiên bản. Mở DWG và vẽ là hai thao tác tách rời (CE-02 mở
 - Người dùng đã duyệt ba giả định CE-01 ở bảng cuối file.
 
 **Test thật với AutoCAD 2024** (`tests/test_autocad_native.py`, bật bằng `XAYDUNGSO_TEST_AUTOCAD=1`): khởi động
-mới và nối instance đang chạy; mở read-only, tái sử dụng, không mở trùng; Polyline kín đúng 4 đỉnh, 77,72 m²; zoom
+mới và nối instance đang chạy; mở có quyền ghi (trước 09/12/2026: read-only), tái sử dụng, không mở trùng; Polyline kín đúng 4 đỉnh, 77,72 m²; zoom
 đúng tâm; SHA-256 hai file DWG không đổi. Thử tay thêm: báo bận khi đang chạy lệnh LINE, UI event loop không bị chặn.
 
 **Chưa kiểm chứng:** DWG thật và thửa thật; AutoCAD chạy quyền admin; phiên bản AutoCAD khác; máy không cài AutoCAD
@@ -273,8 +274,8 @@ sạch không có Python/VC++, ảnh thật, DWG thật, AutoCAD chưa cài (ch�
    chọn vùng bảng tọa độ. *Xóa ảnh* (cạnh *Dán ảnh*) bỏ ảnh đang mở cùng kết quả của nó (hỏi trước nếu đã có tọa độ);
    file ảnh không bị xóa.
 3. *Trích xuất*, rồi đối chiếu từng số. Ô vàng là nghi vấn, ô đỏ là lỗi; rê chuột xem lý do, nhấp đúp để sửa.
-4. Đánh dấu *Tôi đã đối chiếu…*, chọn bản đồ, *Mở AutoCAD*. Bản đồ mở chỉ đọc và không bao giờ tự lưu; nếu bản đồ đang
-   mở sẵn thì đường vẽ nằm trong bản vẽ đó, đừng lưu nếu không muốn giữ.
+4. Đánh dấu *Tôi đã đối chiếu…*, chọn bản đồ, *Mở AutoCAD*. Bản đồ mở có quyền ghi nhưng app không bao giờ tự lưu;
+   đường vẽ nằm trong bản đồ, đừng lưu (chọn "No" khi đóng) nếu không muốn giữ.
 
 ## Definition of Done
 
@@ -299,13 +300,14 @@ sạch không có Python/VC++, ảnh thật, DWG thật, AutoCAD chưa cài (ch�
 | Trước | Hiện tại |
 |---|---|
 | Bảng kết quả: STT, Y, X | STT, **X, Y** (người dùng, 01/12/2026) |
+| Mở DWG chưa mở sẵn ở chế độ read-only (CE-01) | Mở có quyền ghi; vẫn không tự lưu; sau khi vẽ luôn nhắc lưu sẽ giữ đường vẽ (người dùng, 09/12/2026) |
 | Clipboard mỗi dòng một cặp `Y,X`; `autocad_script` xuất `_PLINE`…`_Close` | Một dòng `PL Y,X Y,X …` kết thúc bằng điểm đầu; danh sách đã khép kín thì không lặp thêm. Không có ký tự xuống dòng ở cuối: dán xong nhấn Enter hai lần (nhận điểm cuối, kết thúc lệnh) (người dùng, 01/12/2026) |
 
 ## Giả định và TBD
 
 | Nội dung | Đề xuất | Cần trước |
 |---|---|---|
-| Mở DWG chưa mở sẵn | **Đã duyệt:** read-only | CE-01 |
+| Mở DWG chưa mở sẵn | **Đã duyệt:** có quyền ghi (thay read-only, 09/12/2026) | CE-01 |
 | DWG đang mở sẵn | **Đã duyệt:** tái sử dụng, cảnh báo Polyline nằm trong bản vẽ đang có quyền ghi | CE-01 |
 | Vẽ nhiều lần | **Đã duyệt:** mỗi lần thêm một Polyline trên layer hiện hành; không xóa đối tượng cũ | CE-01 |
 | DWG thật và thửa mẫu đã biết vị trí | Người dùng cung cấp để đối chiếu hệ tọa độ, đơn vị | Nghiệm thu CE-01 |

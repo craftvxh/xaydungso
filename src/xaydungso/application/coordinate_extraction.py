@@ -27,7 +27,7 @@ class OpenResult:
 
     drawn: bool
     warnings: tuple[str, ...] = ()
-    already_open: bool = False
+    writable: bool = False  # Saving the drawing in AutoCAD would keep the line.
 
 
 class CoordinateExtractionService:
@@ -77,7 +77,7 @@ class CoordinateExtractionService:
             document = cad.open_document(path)
             warnings = tuple(cad.check_location(coordinates))
             if warnings and not accept_location:
-                return OpenResult(False, warnings, document.already_open)
+                return OpenResult(False, warnings, not document.read_only)
             cad.draw_polygon(coordinates)
             cad.zoom_to_coordinates(coordinates)
-            return OpenResult(True, warnings, document.already_open)
+            return OpenResult(True, warnings, not document.read_only)

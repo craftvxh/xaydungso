@@ -59,10 +59,10 @@ def test_open_draw_zoom_without_saving(tmp_path):
             assert result.already_open and not result.read_only
             assert copies(writable) == 1
 
-            # Not open: opened read-only, then reused.
+            # Not open: opened for writing, then reused.
             result = service.open_document(path)
             opened.append(service._document)
-            assert not result.already_open and result.read_only
+            assert not result.already_open and not result.read_only
             assert copies(path) == 1
             assert service.open_document(path).already_open
             assert copies(path) == 1

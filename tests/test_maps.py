@@ -38,7 +38,7 @@ class FakeCad:
 
     def open_document(self, path):
         self.calls.append(("open", str(path)))
-        return CadDocument(already_open=False, read_only=True)
+        return CadDocument(already_open=False, read_only=False)
 
 
 @pytest.fixture
@@ -276,7 +276,7 @@ def test_permission_denied(service, cad, dwg, monkeypatch):
 def test_open_does_not_draw(service, cad, dwg):
     item = service.create("A", dwg())
     result = service.open(item.id)
-    assert result.read_only and not result.already_open
+    assert not result.read_only and not result.already_open
     assert cad.calls == ["enter", "connect", ("open", item.path), "exit"]
 
 

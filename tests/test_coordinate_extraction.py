@@ -35,7 +35,7 @@ class Cad:
 
     def open_document(self, path):
         self.calls.append(("open", path))
-        return CadDocument(False, True)
+        return CadDocument(False, False)
 
     def check_location(self, coordinates):
         self.calls.append("check")
@@ -74,7 +74,7 @@ def test_opens_checks_draws_and_zooms_in_order(setup):
     cad = Cad()
     service, item, path = setup(cad)
     result = service.open_in_autocad(item.id, ROWS)
-    assert result.drawn and result.warnings == ()
+    assert result.drawn and result.warnings == () and result.writable
     # AutoCAD order: Y first. Location is checked before drawing changes extents.
     drawn = [f"{y},{x}" for x, y in ROWS]
     expected = [

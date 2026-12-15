@@ -154,14 +154,18 @@ class AutoCADService:
         self._show()
 
     def open_document(self, path: str | os.PathLike) -> CadDocument:
-        """Activate the drawing; opened read-only unless the user has it open."""
+        """Activate the drawing, reusing it if open, else opening it for writing.
+
+        AutoCAD still opens a file read-only when it cannot write it (Read-only
+        attribute, in use elsewhere); `read_only` reports that.
+        """
         path = check_dwg(path)
         self._wait_ready(self.busy_timeout)
         documents = self._get(self._require_app(), "Documents")
         document = self._find_open(documents, path)
         reused = document is not None
         if document is None:
-            document = self._call(documents, "Open", str(path), True)
+            document = self._call(documents, "Open", str(path), False)
         self._call(document, "Activate")
         self._document = document
         self._show()

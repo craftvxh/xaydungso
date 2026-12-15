@@ -528,10 +528,10 @@ class ExtractionTab(QWidget):
         def opened(result):
             if result.drawn:
                 text = f"Đã vẽ thửa đất trên “{item.map.name}”. Bản vẽ chưa được lưu."
-                if result.already_open:
+                if result.writable:
                     text += (
-                        " Bản vẽ này đang mở sẵn: nếu bạn lưu nó trong AutoCAD, "
-                        "đường vẽ sẽ được lưu theo."
+                        " Nếu bạn lưu bản vẽ trong AutoCAD, đường vẽ sẽ được lưu "
+                        "vào bản đồ."
                     )
                 self.message.emit(text)
                 return
